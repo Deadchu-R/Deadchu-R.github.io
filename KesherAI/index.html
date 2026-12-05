@@ -130,6 +130,10 @@ a:focus-visible,button:focus-visible,video:focus-visible,figure:focus-visible{ou
 .spot .stlist li{overflow-wrap:anywhere}
 .card h3,.card p,.news li,.stlist li,.cats span{overflow-wrap:anywhere}
 .study-gal{display:block}.study-gal figure{width:100%;max-width:none;margin:0}.study-gal img{width:100%;height:auto;display:block}
+.soon{margin:22px 0 0;border:1px dashed var(--line);border-radius:var(--rs);padding:14px 16px;background:var(--card)}
+.soon small{display:block;color:var(--a);font:600 12px var(--mono);letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px}
+.soon b{display:block;margin-bottom:4px}
+.soon span{color:var(--mut);font-size:15px}
 </style>
 </head>
 <body>
@@ -168,6 +172,7 @@ a:focus-visible,button:focus-visible,video:focus-visible,figure:focus-visible{ou
       <li data-t="a8"><b>From your phone:</b> the Android app connects to your computer, so chat, approvals, tasks and the lead chat work from anywhere.</li>
     </ul>
   </div>
+  <div class="soon reveal"><small data-t="sn1k">Screenshot coming</small><b data-t="sn1h">Approval card in the chat</b><span data-t="sn1p">The card shows what will change (a diff, a command or a scene change) and lets you approve once or for 24 hours.</span></div>
 </div></section>
 
 <section id="games" style="background:var(--bg2)"><div class="wrap">
@@ -185,6 +190,8 @@ a:focus-visible,button:focus-visible,video:focus-visible,figure:focus-visible{ou
       <li data-t="g7"><b>Blueprints and visual scripting:</b> read and edit Unreal Blueprints, Unity Visual Scripting and Godot scenes, with a test button that runs the result.</li>
     </ul>
   </div>
+  <div class="soon reveal"><small data-t="sn2k">Screenshot coming</small><b data-t="sn2h">Engine workspace and scene diff</b><span data-t="sn2p">Scene, View, Code and Console tabs in the chat, and a Unity scene diff that you approve before it is applied.</span></div>
+  <div class="soon reveal"><small data-t="sn3k">Screenshot coming</small><b data-t="sn3h">Material graph and live scene</b><span data-t="sn3p">Node materials with a live preview, and the editor picture on the phone as it updates.</span></div>
 </div></section>
 
 <section id="travel"><div class="wrap">
@@ -199,6 +206,7 @@ a:focus-visible,button:focus-visible,video:focus-visible,figure:focus-visible{ou
       <li data-t="t4"><b>Private by design:</b> searches open in a private browser tab, split tickets carry a clear self-transfer warning, and you do not need an account.</li>
     </ul>
   </div>
+  <div class="soon reveal"><small data-t="sn4k">Screenshot coming</small><b data-t="sn4h">Flight price board</b><span data-t="sn4p">A month heat map of the cheapest days, shekels first, with direct and split-ticket filters.</span></div>
 </div></section>
 
 <section id="features"><div class="wrap">
@@ -283,6 +291,18 @@ pnpm dev     # core server on :7420 + UI on http://localhost:5173</pre>
 const MEDIA = window.KESHER_MEDIA || { desk: [], phone: [], videos: [] };
 /* English is the page's text; Hebrew replaces each [data-t] (and back) */
 const HE = {
+  sn1k:"צילום בקרוב",
+  sn1h:"כרטיס אישור בצ'אט",
+  sn1p:"הכרטיס מציג מה ישתנה (השוואה, פקודה או שינוי בסצנה), ואפשר לאשר פעם אחת או ל-24 שעות.",
+  sn2k:"צילום בקרוב",
+  sn2h:"סביבת המנוע והשוואת סצנה",
+  sn2p:"לשוניות Scene, View, Code ו-Console בצ'אט, והשוואת סצנה ב-Unity שאתה מאשר לפני שהיא מוחלת.",
+  sn3k:"צילום בקרוב",
+  sn3h:"גרף חומרים ותצוגה חיה",
+  sn3p:"חומרים עם גרף צמתים ותצוגה מקדימה חיה, ותצוגת הסצנה בטלפון כשהיא מתעדכנת.",
+  sn4k:"צילום בקרוב",
+  sn4h:"לוח מחירי טיסות",
+  sn4p:"מפת חום חודשית של הימים הזולים ביותר, קודם בשקלים, עם סינון לטיסה ישירה ולכרטיסים מפוצלים.",
   nStudy:"לימודים",nNew:"חדש",nScreens:"מסכים",nDownload:"הורדה",nUpdates:"עדכונים",nUpdates2:"עדכונים",pill:"· חינמי וקוד פתוח · Apache-2.0",
   h1a:"AI שעובד בשבילך,",h1b:"במחשב שלך.",
   lead:"צ'אט שמשתמש במחשב, בדפדפן, במסמכים ובקוד כדי לסיים עבודה, עם מודלים שרצים אצלך. כלים ל-Unreal, Unity ו-Godot, מחירי טיסות בשקלים, והטלפון כשלט רחוק. חינמי וקוד פתוח.",
