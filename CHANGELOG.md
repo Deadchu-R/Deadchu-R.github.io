@@ -6,6 +6,9 @@ The Action's `Rebuild site [skip ci]` commits are left out.
 
 Format for new entries: `- **Area:** what changed, for the visitor/owner (hash)`. Areas: Site, Editor, AI, Résumé, Styles, TV, Build, Docs.
 
+## 2026-12-05
+- **KesherAI page:** updated to v0.6.569 in English and Hebrew: new lead sections (local AI that uses tools, game-engine tools, travel), reordered feature cards, recent versions in "What changed", roadmap and meta text; screenshots still to come (KesherAI/NEXT-SCREENSHOTS.md).
+
 ## 2026-11-18
 - **KesherAI page:** the new KesherAI icon (the lit lens) in the tab and the logo (3a8dd8f).
 

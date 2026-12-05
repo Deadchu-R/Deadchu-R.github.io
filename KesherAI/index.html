@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KesherAI — your AI studio, on your own computer</title>
-<meta name="description" content="KesherAI: Study for your courses, make pictures and songs, write code, and build games in Unreal, Unity and Godot — in words, with models that run on your machine. Free and open source, with an Android app.">
-<meta property="og:title" content="KesherAI — your AI studio, on your own computer">
-<meta property="og:description" content="Study, pictures, songs, code and game engines — in words, with local models. Free and open source.">
+<title>KesherAI — an AI that works for you, on your own computer</title>
+<meta name="description" content="KesherAI: a chat that uses tools (your computer, browser, documents and code) with models that run on your own machine, helper agents and a task inbox, tools for Unreal, Unity and Godot, a flight price board in shekels, and an Android app that connects to your PC. Free and open source.">
+<meta property="og:title" content="KesherAI — an AI that works for you, on your own computer">
+<meta property="og:description" content="A chat that uses tools, local models, helper agents, game-engine tools and travel prices — all on your own computer, and on your phone. Free and open source.">
 <meta property="og:image" content="https://roeetal.com/KesherAI/media/og.jpg">
 <meta name="theme-color" content="#121213">
 <link rel="icon" href="media/icon.svg" type="image/svg+xml">
@@ -124,21 +124,26 @@ a:focus-visible,button:focus-visible,video:focus-visible,figure:focus-visible{ou
 .stlist{margin:0 0 22px;padding:0;list-style:none;display:grid;gap:8px;max-width:880px}
 .stlist li{padding-inline-start:22px;position:relative;color:var(--mut)}
 .stlist li:before{content:"";position:absolute;inset-inline-start:0;top:.7em;width:8px;height:8px;border-radius:50%;background:var(--a)}
+.spot{display:grid;gap:26px;grid-template-columns:1fr 1fr;align-items:start}
+@media(max-width:860px){.spot{grid-template-columns:1fr}}
+.spot .stlist{max-width:none;margin:0}
+.spot .stlist li{overflow-wrap:anywhere}
+.card h3,.card p,.news li,.stlist li,.cats span{overflow-wrap:anywhere}
 .study-gal{display:block}.study-gal figure{width:100%;max-width:none;margin:0}.study-gal img{width:100%;height:auto;display:block}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <a class="logo" href="#"><img src="media/icon.svg" alt="">KesherAI</a>
-  <nav><a href="#study" data-t="nStudy">Study</a><a href="#features" data-t="nFeatures">What it does</a><a href="#new" data-t="nNew">New</a><a href="#screens" data-t="nScreens">Screens</a><a href="#download" data-t="nDownload">Download</a><a href="updates/" data-t="nUpdates">Updates</a><a href="https://github.com/Deadchu-R/KesherAI" target="_blank" rel="noopener">GitHub</a></nav>
+  <nav><a href="#agent" data-t="nAgent">Local AI</a><a href="#games" data-t="nGames">Game tools</a><a href="#travel" data-t="nTravel">Travel</a><a href="#study" data-t="nStudy">Study</a><a href="#new" data-t="nNew">New</a><a href="#screens" data-t="nScreens">Screens</a><a href="#download" data-t="nDownload">Download</a><a href="updates/" data-t="nUpdates">Updates</a><a href="https://github.com/Deadchu-R/KesherAI" target="_blank" rel="noopener">GitHub</a></nav>
   <button class="lang" id="lang" type="button">עברית</button>
 </div></header>
 
 <main>
 <div class="hero"><canvas id="net" aria-hidden="true"></canvas><div class="wrap">
-  <span class="pill"><b id="ver">v0.6.318</b> <span data-t="pill">· free & open source · Apache-2.0</span></span>
-  <h1><span data-t="h1a">Your AI studio,</span><br><span class="grad" data-t="h1b">on your own computer.</span></h1>
-  <p class="lead" data-t="lead">Study for your courses, make pictures and songs, write code, and build games in Unreal, Unity and Godot — with models that run on your machine. Free, open source, and it works from your phone too.</p>
+  <span class="pill"><b id="ver">v0.6.569</b> <span data-t="pill">· free & open source · Apache-2.0</span></span>
+  <h1><span data-t="h1a">An AI that works for you,</span><br><span class="grad" data-t="h1b">on your own computer.</span></h1>
+  <p class="lead" data-t="lead">A chat that uses your computer, browser, documents and code to get things done, with models that run on your machine. Tools for Unreal, Unity and Godot, flight prices in shekels, and your phone as a remote. Free and open source.</p>
   <div class="cta">
     <a class="btn pri" href="#download" id="ctaDl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16"/></svg><span data-t="ctaDl">Download</span></a>
     <a class="btn" href="https://github.com/Deadchu-R/KesherAI" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg><span data-t="ctaGit">Source on GitHub</span></a>
@@ -147,36 +152,91 @@ a:focus-visible,button:focus-visible,video:focus-visible,figure:focus-visible{ou
   <div class="shot-hero reveal" id="heroMedia"></div>
 </div></div>
 
-<section id="study"><div class="wrap">
-  <div class="sec-h reveal"><small data-t="stK">Study</small><h2 data-t="stH">Study mode for your courses</h2><p data-t="stP">Record a lecture or paste slides, a PDF or a photo of the board. Get a summary, terms, flashcards, practice tests graded for you, and Anki export. Works in Hebrew and English, and syncs with the Study tab on your phone.</p></div>
-  <ul class="stlist reveal"><li data-t="st1">Lecture recordings, transcribed and playable from any minute</li><li data-t="st2">Quizzes that check their own calculations</li><li data-t="st3">A course syllabus, and search across all your courses</li><li data-t="st4">Anki export and import</li></ul>
-  <div class="gal study-gal reveal"><figure><img src="media/en/shots/study.webp" alt="" data-study loading="lazy"><figcaption><b data-t="stCap">A course with its lectures and cards</b></figcaption></figure></div>
+<section id="agent"><div class="wrap">
+  <div class="sec-h reveal"><small data-t="aK">Local AI that does things</small><h2 data-t="aH">A chat that works, not only talks</h2><p data-t="aP">Ask in plain words. KesherAI plans the steps, uses tools on your computer, and asks you before anything sensitive. The models run on your machine, so your files and chats stay with you.</p></div>
+  <div class="spot reveal">
+    <ul class="stlist">
+      <li data-t="a1"><b>Tools in the chat:</b> read and write documents (Word, PDF), use a browser, control apps on Windows (off until you turn it on, and it asks per app), and run code in your project folder.</li>
+      <li data-t="a2"><b>Approvals:</b> a card shows exactly what will change (a diff, a command, a scene change). Approve once, or for 24 hours. The same cards reach your phone.</li>
+      <li data-t="a3"><b>Local models, and a small one on the processor:</b> a small CPU model answers quick things and routes the rest, so the graphics card stays free. While a game runs, the chat can stay on it.</li>
+    </ul>
+    <ul class="stlist">
+      <li data-t="a4"><b>Agents and helpers:</b> split a big job between helper agents and a model team, then check the result. Each step is shown in the chat.</li>
+      <li data-t="a5"><b>Task inbox:</b> queue jobs for your local model or for the AI services you connect, pick which provider does what, and watch the usage of each one.</li>
+      <li data-t="a6"><b>Lead chat:</b> a manager chat that knows your board. It tells you what is waiting, asks for approvals, checks that a task is not already done, and sends each job to the right place.</li>
+      <li data-t="a7"><b>MCP connectors:</b> add MCP servers by address or install packaged ones. KesherAI can also be a connector for Claude, to queue research, design and code tasks.</li>
+      <li data-t="a8"><b>From your phone:</b> the Android app connects to your computer, so chat, approvals, tasks and the lead chat work from anywhere.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section id="games" style="background:var(--bg2)"><div class="wrap">
+  <div class="sec-h reveal"><small data-t="gK">For game developers</small><h2 data-t="gH">Unreal, Unity and Godot, from the chat</h2><p data-t="gP">A plugin or package connects KesherAI to your editor. You describe the change; you see it as a diff and approve it before it touches the scene.</p></div>
+  <div class="spot reveal">
+    <ul class="stlist">
+      <li data-t="g1"><b>Engine workspace:</b> tabs for the scene tree and properties, a view of the running scene, the code, and the console. Opens as a card in the chat, and full screen on the phone.</li>
+      <li data-t="g2"><b>Live scene view:</b> watch the editor's picture update, lighter on a phone. Play a Unity or Godot web build on the phone.</li>
+      <li data-t="g3"><b>Scene diff with approval:</b> every scene change shows what is added, removed or changed. Unity edits get a checkpoint and one Undo step per chat turn.</li>
+    </ul>
+    <ul class="stlist">
+      <li data-t="g4"><b>Material graph:</b> build node materials from the chat with a live preview, and export to a Unity Shader Graph or an Unreal material.</li>
+      <li data-t="g5"><b>Level agent and ProBuilder:</b> grey-box a level from words (blockouts, stairs, extrusions with Unity ProBuilder), and arrange objects.</li>
+      <li data-t="g6"><b>Engine specialists:</b> materials and level design go to a specialist agent that checks its own result and retries once.</li>
+      <li data-t="g7"><b>Blueprints and visual scripting:</b> read and edit Unreal Blueprints, Unity Visual Scripting and Godot scenes, with a test button that runs the result.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section id="travel"><div class="wrap">
+  <div class="sec-h reveal"><small data-t="tK">Travel</small><h2 data-t="tH">Flights, stays and tours, with prices in shekels first</h2><p data-t="tP">Ask for a trip in the chat, or open the Travel page. You compare options yourself; KesherAI does not book anything for you.</p></div>
+  <div class="spot reveal">
+    <ul class="stlist">
+      <li data-t="t1"><b>Flight price board in the chat:</b> a month heat map with the cheapest days, shekels first (dollars or another currency when you ask), and direct-only, connections and split-ticket filters.</li>
+      <li data-t="t2"><b>Save, compare and track:</b> save options, put two to four side by side, and get a phone alert when a price drops to your target.</li>
+    </ul>
+    <ul class="stlist">
+      <li data-t="t3"><b>A Travel page of its own:</b> flights, stays and tours in one place, on the computer and on the phone.</li>
+      <li data-t="t4"><b>Private by design:</b> searches open in a private browser tab, split tickets carry a clear self-transfer warning, and you do not need an account.</li>
+    </ul>
+  </div>
 </div></section>
 
 <section id="features"><div class="wrap">
   <div class="sec-h reveal"><small data-t="fK">What it does</small><h2 data-t="fH">One app for the things you actually do</h2><p data-t="fP">Each part works on its own. Turn on only what you need, and it all runs on your computer.</p></div>
   <div class="grid">
-    <div class="card reveal"><div class="ic">🎨</div><h3 data-t="c2h">Create</h3><p data-t="c2p">Pictures with Stable Diffusion, Flux and Qwen-Image, and songs up to 10 minutes with Hebrew lyrics. A Canvas for flowcharts and diagrams, and a node editor for workflows.</p></div>
-    <div class="card reveal"><div class="ic">🎮</div><h3 data-t="c3h">Build games</h3><p data-t="c3p">Read and change Unreal Blueprints, Unity Visual Scripting and Godot scenes from chat, through a plugin that connects to your editor. Design docs, playtest summaries and formula sheets too.</p></div>
-    <div class="card reveal"><div class="ic">💻</div><h3 data-t="c4h">Code</h3><p data-t="c4p">A coding agent in your project folder. It reads, searches, edits and runs commands; shows a diff before it changes anything; asks before dangerous commands; keeps checkpoints you can restore; and reads AGENTS.md.</p></div>
-    <div class="card reveal"><div class="ic">📱</div><h3 data-t="c5h">Your phone</h3><p data-t="c5p">An Android app that works on its own and connects to your computer: live voice calls, approving the agent's actions, Study on the go, a focus timer and a phone health check.</p></div>
+    <div class="card reveal"><div class="ic">🧠</div><h3 data-t="c2h">A chat that uses tools</h3><p data-t="c2p">Documents, a browser, apps on your computer and code, with approvals before sensitive steps. Local models, plus a small model on the processor for quick answers.</p></div>
+    <div class="card reveal"><div class="ic">🎮</div><h3 data-t="c3h">Game developer tools</h3><p data-t="c3p">An engine workspace, a live scene view, scene diffs with approval, material graphs, a level agent and specialists for Unreal, Unity and Godot.</p></div>
+    <div class="card reveal"><div class="ic">✈️</div><h3 data-t="c4h">Travel</h3><p data-t="c4p">A flight price board in the chat with shekels first, a month grid of the cheapest days, stays and tours, saved trips and price alerts.</p></div>
+    <div class="card reveal"><div class="ic">🤝</div><h3 data-t="c5h">Agents and the task inbox</h3><p data-t="c5p">Helper agents, a task inbox with the providers you choose, a lead chat that acts as a manager, and approvals in one place.</p></div>
     <div class="card reveal"><div class="ic">🔒</div><h3 data-t="c6h">Local first</h3><p data-t="c6p">Everything works offline, with no account. Built-in llama.cpp and stable-diffusion.cpp, downloaded for your graphics card (CUDA, Vulkan or Metal). Cloud APIs are optional.</p></div>
-    <div class="card reveal"><div class="ic">⚡</div><h3 data-t="c7h">"Set it up for me"</h3><p data-t="c7p">Picks models for your computer and rates each one good, OK, slow or too big for your hardware, with expected times. Downloads come from Hugging Face with checksums.</p></div>
-    <div class="card reveal"><div class="ic">🎛️</div><h3 data-t="c8h">Controller and handheld</h3><p data-t="c8p">Navigate the app with a controller, with an on-screen keyboard for the fields that need one. Works with the ROG Ally in desktop mode.</p></div>
-    <div class="card reveal"><div class="ic">🧩</div><h3 data-t="c9h">Make it yours</h3><p data-t="c9p">Plugins, skills, personas and an OpenAI-compatible API at /v1. Back up projects to Google Drive or to any synced folder, and share links. MCP is next.</p></div>
+    <div class="card reveal"><div class="ic">📱</div><h3 data-t="c7h">Your phone</h3><p data-t="c7p">An Android app that works on its own and connects to your computer: chat, approvals, tasks, the engine view, voice calls, Study on the go and a focus timer.</p></div>
+    <div class="card reveal"><div class="ic">🎨</div><h3 data-t="c8h">Create</h3><p data-t="c8p">Pictures with Stable Diffusion, Flux and Qwen-Image, and songs up to 10 minutes with Hebrew lyrics. A Canvas for diagrams and a node editor for workflows.</p></div>
+    <div class="card reveal"><div class="ic">💻</div><h3 data-t="c9h">Code</h3><p data-t="c9p">A coding agent in your project folder. It reads, searches, edits and runs commands; shows a diff first; asks before dangerous commands; keeps checkpoints; and reads AGENTS.md.</p></div>
+    <div class="card reveal"><div class="ic">🧩</div><h3 data-t="c10h">Make it yours</h3><p data-t="c10p">Plugins, skills, personas, MCP connectors and an OpenAI-compatible API at /v1. Back up projects to Google Drive or any synced folder.</p></div>
+    <div class="card reveal"><div class="ic">⚡</div><h3 data-t="c11h">Set up for you</h3><p data-t="c11p">Picks models for your computer and rates each one for your hardware, with expected times. Works with a controller too, including the ROG Ally.</p></div>
   </div>
   <div class="cats reveal" style="margin-top:22px"><span data-t="cats">Chat models</span><span data-t="cats2">Image models</span><span data-t="cats3">Songs</span><span data-t="cats4">Speech</span><span data-t="cats5">Engines: LM Studio, Ollama, ComfyUI</span></div>
 </div></section>
 
+<section id="study" style="background:var(--bg2)"><div class="wrap">
+  <div class="sec-h reveal"><small data-t="stK">Study</small><h2 data-t="stH">Study mode for your courses</h2><p data-t="stP">Record a lecture or paste slides, a PDF or a photo of the board. Get a summary, terms, flashcards, practice tests graded for you, and Anki export. Works in Hebrew and English, and syncs with the Study tab on your phone.</p></div>
+  <ul class="stlist reveal"><li data-t="st1">Lecture recordings, transcribed and playable from any minute</li><li data-t="st2">Quizzes that check their own calculations</li><li data-t="st3">A course syllabus, and search across all your courses</li><li data-t="st4">Anki export and import</li></ul>
+  <div class="gal study-gal reveal"><figure><img src="media/en/shots/study.webp" alt="" data-study loading="lazy"><figcaption><b data-t="stCap">A course with its lectures and cards</b></figcaption></figure></div>
+</div></section>
+
 <section id="new" style="background:var(--bg2)"><div class="wrap">
-  <div class="sec-h reveal"><small data-t="nK">New since November</small><h2 data-t="nH">What changed</h2><p data-t="nP">A short list of the bigger changes since this page was first written (9 November). The full history is in the releases.</p></div>
+  <div class="sec-h reveal"><small data-t="nK">New</small><h2 data-t="nH">What changed</h2><p data-t="nP">The latest versions in plain words, then the bigger changes since this page was first written (9 November). The full history is in the releases.</p></div>
   <ul class="news reveal">
+    <li><b data-t="v69b">0.6.569.</b> <span data-t="v69">Chat can stay on the small CPU model while a game runs, a ProBuilder tool for Unity, flight prices in shekels first, and next-edit suggestions in the code editor on the phone.</span></li>
+    <li><b data-t="v68b">0.6.568.</b> <span data-t="v68">Downloads survive closing the app, a new-chat picker, a disk manager, a Test model button, cards in the lead chat, and a Gemini code tab in Tasks. Claude can queue research, design and code tasks through the connector.</span></li>
+    <li><b data-t="v67b">0.6.567.</b> <span data-t="v67">The research page shows every research, including ones that ran from the task inbox. Design previews open full screen with zoom.</span></li>
+    <li><b data-t="v66b">0.6.566.</b> <span data-t="v66">A tidier model picker: search first, the CPU model on top, then this computer's models, then your providers. The same order on the phone.</span></li>
+    <li><b data-t="v65b">0.6.565.</b> <span data-t="v65">A Providers tab with usage for each provider, an engines and tools card in the health page, and the installer tells you when an update was not installed.</span></li>
+    <li><b data-t="n8b">Game engines, from the chat.</b> <span data-t="n8">An engine workspace, a live scene view, scene diffs you approve, material graphs, and a level agent. Unreal, Unity and Godot.</span></li>
+    <li><b data-t="n9b">Agents and the lead chat.</b> <span data-t="n9">A task inbox with several providers, helper agents, a manager chat with approval cards, and MCP connectors.</span></li>
+    <li><b data-t="n10b">Travel.</b> <span data-t="n10">A flight price board, a Travel page, saved trips and price alerts.</span></li>
     <li><b data-t="n1b">Study mode.</b> <span data-t="n1">Lecture recordings, transcripts you can play from any minute, quizzes that check their own calculations, a course syllabus, search across courses, and Anki export and import.</span></li>
     <li><b data-t="n2b">A real phone app.</b> <span data-t="n2">It opens on its own home and works without the computer. Live voice calls, a Study tab that syncs with the computer, and recording and transcribing a lecture on the phone.</span></li>
-    <li><b data-t="n3b">Game engines.</b> <span data-t="n3">A Godot addon joined the Unreal plugin and the Unity package. The Unreal plugin also adds Collapse to Function.</span></li>
-    <li><b data-t="n4b">Canvas and nodes.</b> <span data-t="n4">Flowcharts in the chat and on their own page. Node wires snap to the nearest pin, and the graph works on the phone.</span></li>
-    <li><b data-t="n5b">Songs.</b> <span data-t="n5">ACE-Step 1.5 writes songs in Hebrew or English, up to 10 minutes.</span></li>
-    <li><b data-t="n6b">Controller and handheld mode.</b> <span data-t="n6">Full navigation with a controller, and an on-screen keyboard.</span></li>
     <li><b data-t="n7b">Safer by default.</b> <span data-t="n7">Repeated security and performance scans, a log of real failures only, and lecture recordings deleted after the time you choose (30 days by default).</span></li>
   </ul>
 </div></section>
@@ -210,8 +270,8 @@ pnpm dev     # core server on :7420 + UI on http://localhost:5173</pre>
     <p data-t="oP">Apache-2.0. Documented code in English, so developers anywhere can add plugins, connect new engines or make their own fork. For how it compares with other apps and what comes next, see the comparison doc in the repository.</p></div>
     <div class="cta" style="justify-content:flex-start"><a class="btn pri" href="https://github.com/Deadchu-R/KesherAI" target="_blank" rel="noopener" data-t="oGit">GitHub repository</a><a class="btn" href="https://github.com/Deadchu-R/KesherAI/blob/main/docs/PLUGINS.md" target="_blank" rel="noopener" data-t="oPlug">Write a plugin</a><a class="btn" href="https://github.com/Deadchu-R/KesherAI/blob/main/docs/COMPETITORS.md" target="_blank" rel="noopener" data-t="oComp">How it compares</a></div></div>
   <div class="card reveal"><h3 style="margin-bottom:10px" data-t="rH">Roadmap</h3><ol class="road">
-    <li><b data-t="r1">Foundations</b> ✅</li><li><b data-t="r2">Run without other apps</b> ✅</li><li><b data-t="r3">Coding agent, conversations, projects</b> ✅</li><li><b data-t="r4">Phone app</b> ✅</li>
-    <li><b data-t="r5">Video, audio and pipelines</b> — <span data-t="rNow">in progress</span></li><li><b data-t="r6">Community: plugins, MCP, new categories</b></li></ol></div>
+    <li><b data-t="r1">Foundations</b> ✅</li><li><b data-t="r2">Run without other apps</b> ✅</li><li><b data-t="r3">Coding agent, conversations, projects</b> ✅</li><li><b data-t="r4">Phone app</b> ✅</li><li><b data-t="r7">Tools in the chat, task inbox, lead chat, MCP connectors</b> ✅</li><li><b data-t="r8">Game-engine workspace and travel tools</b> ✅</li>
+    <li><b data-t="r5">Video, audio and pipelines</b> — <span data-t="rNow">in progress</span></li><li><b data-t="r6">Community: more plugins and new categories</b></li></ol></div>
 </div></section>
 </main>
 
@@ -223,39 +283,86 @@ pnpm dev     # core server on :7420 + UI on http://localhost:5173</pre>
 const MEDIA = window.KESHER_MEDIA || { desk: [], phone: [], videos: [] };
 /* English is the page's text; Hebrew replaces each [data-t] (and back) */
 const HE = {
-  nStudy:"לימודים",nFeatures:"מה הוא עושה",nNew:"חדש",nScreens:"מסכים",nDownload:"הורדה",nUpdates:"עדכונים",nUpdates2:"עדכונים",pill:"· חינמי וקוד פתוח · Apache-2.0",
-  h1a:"סטודיו AI",h1b:"במחשב שלך.",
-  lead:"ללמוד לקורסים, ליצור תמונות ושירים, לכתוב קוד ולבנות משחקים ב-Unreal, Unity ו-Godot — עם מודלים שרצים אצלך. חינמי, קוד פתוח, ועובד גם מהטלפון.",
+  nStudy:"לימודים",nNew:"חדש",nScreens:"מסכים",nDownload:"הורדה",nUpdates:"עדכונים",nUpdates2:"עדכונים",pill:"· חינמי וקוד פתוח · Apache-2.0",
+  h1a:"AI שעובד בשבילך,",h1b:"במחשב שלך.",
+  lead:"צ'אט שמשתמש במחשב, בדפדפן, במסמכים ובקוד כדי לסיים עבודה, עם מודלים שרצים אצלך. כלים ל-Unreal, Unity ו-Godot, מחירי טיסות בשקלים, והטלפון כשלט רחוק. חינמי וקוד פתוח.",
   ctaDl:"הורדה",ctaGit:"הקוד ב-GitHub",ctaSmall:"Windows · macOS · Linux · Android",
   fK:"מה הוא עושה",fH:"אפליקציה אחת לדברים שאתה באמת עושה",fP:"כל חלק עובד בפני עצמו. מפעילים רק את מה שצריך, והכל רץ במחשב שלך.",
-  c1h:"לימודים",c1p:"מקליטים הרצאה, או מדביקים שקפים, PDF או תמונה של הלוח. מקבלים סיכום, מונחים, כרטיסיות, מבחנים שנבדקים אוטומטית וייצוא ל-Anki. עובד בעברית ובאנגלית.",
-  c2h:"יצירה",c2p:"תמונות עם Stable Diffusion, Flux ו-Qwen-Image, ושירים עד 10 דקות עם מילים בעברית. Canvas לתרשימי זרימה ודיאגרמות, ועורך צמתים לזרימות עבודה.",
-  c3h:"בניית משחקים",c3p:"קוראים ומשנים Blueprints ב-Unreal, Visual Scripting ב-Unity וסצנות ב-Godot מתוך הצ'אט, דרך תוסף שמתחבר לעורך. גם מסמכי עיצוב, סיכומי playtest ודפי נוסחאות.",
-  c4h:"קוד",c4p:"סוכן קוד בתיקיית הפרויקט שלך. הוא קורא, מחפש, עורך ומריץ פקודות; מציג הבדלים לפני שינוי; שואל לפני פקודות מסוכנות; שומר נקודות שחזור; וקורא AGENTS.md.",
-  c5h:"הטלפון שלך",c5p:"אפליקציית אנדרואיד שעובדת לבד ומתחברת למחשב: שיחות קוליות חיות, אישור פעולות של הסוכן, לימודים בדרך, טיימר פוקוס ובדיקת בריאות של הטלפון.",
+  c2h:"צ'אט שמשתמש בכלים",c2p:"מסמכים, דפדפן, אפליקציות במחשב וקוד, עם אישורים לפני צעדים רגישים. מודלים מקומיים, ומודל קטן על המעבד לתשובות מהירות.",
+  c3h:"כלים למפתחי משחקים",c3p:"סביבת עבודה למנוע, תצוגת סצנה חיה, הבדלי סצנה עם אישור, גרפי חומרים, סוכן שלבים ומומחים ל-Unreal, Unity ו-Godot.",
+  c4h:"טיולים",c4p:"לוח מחירי טיסות בצ'אט עם שקלים קודם, רשת חודשית של הימים הזולים, לינה וסיורים, טיולים שמורים והתראות מחיר.",
+  c5h:"סוכנים ותיבת משימות",c5p:"סוכני עזר, תיבת משימות עם הספקים שבחרת, צ'אט מוביל שפועל כמנהל, ואישורים במקום אחד.",
   c6h:"לוקאלי קודם",c6p:"הכל עובד בלי אינטרנט ובלי חשבון. llama.cpp ו-stable-diffusion.cpp מובנים, יורדים לפי כרטיס המסך (CUDA, Vulkan או Metal). APIs בענן — רק אם רוצים.",
-  c7h:"“תגדיר לי”",c7p:"בוחר מודלים שמתאימים למחשב שלך ומדרג כל מודל: טוב, סביר, איטי או גדול מדי לחומרה שלך, עם זמנים משוערים. ההורדות מ-Hugging Face עם בדיקת תקינות.",
-  c8h:"שלט ומכשיר כף יד",c8p:"ניווט באפליקציה עם שלט, ומקלדת על המסך לשדות שצריכים אותה. עובד עם ROG Ally במצב שולחן עבודה.",
-  c9h:"להתאים לך",c9p:"תוספים, סקילים, פרסונות ו-API תואם OpenAI ב-/v1. גיבוי פרויקטים ל-Google Drive או לכל תיקייה מסונכרנת, וקישורי שיתוף. MCP בהמשך.",
+  c7h:"הטלפון שלך",c7p:"אפליקציית אנדרואיד שעובדת לבד ומתחברת למחשב: צ'אט, אישורים, משימות, תצוגת המנוע, שיחות קוליות, לימודים בדרך וטיימר פוקוס.",
+  c8h:"יצירה",c8p:"תמונות עם Stable Diffusion, Flux ו-Qwen-Image, ושירים עד 10 דקות עם מילים בעברית. Canvas לדיאגרמות ועורך צמתים לזרימות עבודה.",
+  c9h:"קוד",c9p:"סוכן קוד בתיקיית הפרויקט שלך. הוא קורא, מחפש, עורך ומריץ פקודות; מציג הבדלים קודם; שואל לפני פקודות מסוכנות; שומר נקודות שחזור; וקורא AGENTS.md.",
   cats:"מודלי צ'אט",cats2:"מודלי תמונה",cats3:"שירים",cats4:"דיבור",cats5:"מנועים: LM Studio, Ollama, ComfyUI",
-  nK:"חדש מאז נובמבר",nH:"מה השתנה",nP:"רשימה קצרה של השינויים הגדולים מאז שהעמוד נכתב (9 בנובמבר). ההיסטוריה המלאה נמצאת בגרסאות.",
+  nK:"חדש",nH:"מה השתנה",nP:"הגרסאות האחרונות במילים פשוטות, ואחריהן השינויים הגדולים מאז שהעמוד נכתב (9 בנובמבר). ההיסטוריה המלאה נמצאת בגרסאות.",
   n1b:"מצב לימודים.",n1:"הקלטות הרצאה, תמלילים שאפשר לנגן מכל דקה, בחנים שבודקים את החישובים שלהם, סילבוס לקורס, חיפוש בין כל הקורסים, וייצוא וייבוא של Anki.",
   n2b:"אפליקציית טלפון אמיתית.",n2:"נפתחת על הבית שלה ועובדת בלי המחשב. שיחות קוליות חיות, לשונית לימודים שמסתנכרנת עם המחשב, והקלטה ותמלול של הרצאה בטלפון.",
-  n3b:"מנועי משחקים.",n3:"תוסף Godot הצטרף לתוסף Unreal ולחבילת Unity. תוסף Unreal מוסיף גם Collapse to Function.",
-  n4b:"Canvas וצמתים.",n4:"תרשימי זרימה בצ'אט ובעמוד נפרד. חוטי הצמתים נצמדים לפין הקרוב, והגרף עובד גם בטלפון.",
-  n5b:"שירים.",n5:"ACE-Step 1.5 כותב שירים בעברית או באנגלית, עד 10 דקות.",
-  n6b:"מצב שלט וכף יד.",n6:"ניווט מלא עם שלט, ומקלדת על המסך.",
   n7b:"בטוח כברירת מחדל.",n7:"סריקות אבטחה וביצועים חוזרות, יומן שרושם רק כשלים אמיתיים, והקלטות הרצאה נמחקות אחרי הזמן שבחרת (30 יום כברירת מחדל).",
   sK:"מסכים",sH:"הצצה פנימה",sP:"צילומי מסך של האפליקציה האמיתית, בשפה שבה אתה קורא. לחיצה מגדילה.",tDesk:"מחשב",tPhone:"טלפון",
   dK:"הורדה",dH:"להוריד את KesherAI",dP:"חינם, לתמיד. הגרסה החדשה ביותר נבחרת אוטומטית מ-GitHub.",dWin:"קובץ התקנה (.exe)",dMac:"Apple Silicon (.dmg)",dLin:"AppImage · .deb",dAnd:"אפליקציית טלפון (KesherAI-android.apk) — מתחברת למחשב שלך",
   dNote:"ייתכן ש-Windows יציג אזהרת SmartScreen כי קובץ ההתקנה עוד לא חתום — בוחרים “מידע נוסף” ← “הפעל בכל זאת”. כל הגרסאות: <a href=\"https://github.com/Deadchu-R/KesherAI/releases\">GitHub releases</a>.",
   dSrc:"או להריץ מקוד המקור",dSrcNote:"צריך Node.js 22+ ו-pnpm 10+. ב-Windows מספיק ללחוץ פעמיים על KesherAI.cmd.",
   oK:"קוד פתוח",oH:"חינמי, ללא מטרות רווח, בנוי לפורקים",oP:"Apache-2.0. קוד מתועד באנגלית, כדי שמפתחים מכל העולם יוכלו להוסיף תוספים, לחבר מנועים חדשים או לעשות פורק משלהם. להשוואה עם אפליקציות אחרות ומה בא אחר כך — מסמך ההשוואה בריפו.",
-  oGit:"הריפו ב-GitHub",oPlug:"לכתוב תוסף",oComp:"השוואה עם אחרים",rH:"מפת דרכים",r1:"יסודות",r2:"רץ בלי אפליקציות אחרות",r3:"סוכן קוד, שיחות, פרויקטים",r4:"אפליקציית טלפון",r5:"וידאו, סאונד ו-Pipelines",rNow:"בעבודה",r6:"קהילה: תוספים, MCP, קטגוריות חדשות",
+  oGit:"הריפו ב-GitHub",oPlug:"לכתוב תוסף",oComp:"השוואה עם אחרים",rH:"מפת דרכים",r1:"יסודות",r2:"רץ בלי אפליקציות אחרות",r3:"סוכן קוד, שיחות, פרויקטים",r4:"אפליקציית טלפון",r5:"וידאו, סאונד ו-Pipelines",rNow:"בעבודה",r6:"קהילה: עוד תוספים וקטגוריות חדשות",
   stCap:"קורס עם ההרצאות והכרטיסיות שלו",stK:"לימודים",stH:"מצב לימודים לקורסים שלך",stP:"מקליטים הרצאה, או מדביקים שקפים, PDF או תמונה של הלוח. מקבלים סיכום, מונחים, כרטיסיות, מבחנים שנבדקים אוטומטית וייצוא ל-Anki. עובד בעברית ובאנגלית, ומסתנכרן עם לשונית הלימודים בטלפון.",
   st1:"הקלטות הרצאה, מתומללות ואפשר לנגן מכל דקה",st2:"בחנים שבודקים את החישובים שלהם",st3:"סילבוס לקורס, וחיפוש בין כל הקורסים",st4:"ייצוא וייבוא של Anki",
-  fBy:"פרויקט קוד פתוח של"
-};
+  fBy:"פרויקט קוד פתוח של",
+  nAgent:"AI מקומי",
+  nGames:"כלי משחקים",
+  nTravel:"טיולים",
+  aK:"AI מקומי שעושה דברים",
+  aH:"צ'אט שעובד, לא רק מדבר",
+  aP:"מבקשים במילים פשוטות. KesherAI מתכנן את השלבים, משתמש בכלים במחשב שלך, ושואל אותך לפני כל דבר רגיש. המודלים רצים אצלך, ולכן הקבצים והשיחות נשארים אצלך.",
+  a1:"<b>כלים בצ'אט:</b> קריאה וכתיבה של מסמכים (Word, PDF), דפדפן, שליטה באפליקציות ב-Windows (כבוי עד שמדליקים, ושואל לכל אפליקציה), והרצת קוד בתיקיית הפרויקט.",
+  a2:"<b>אישורים:</b> כרטיס שמראה בדיוק מה ישתנה (הבדלים, פקודה, שינוי בסצנה). מאשרים פעם אחת, או ל-24 שעות. אותם כרטיסים מגיעים גם לטלפון.",
+  a3:"<b>מודלים מקומיים, ומודל קטן על המעבד:</b> מודל קטן על המעבד עונה על דברים קצרים ומנתב את השאר, כך שכרטיס המסך נשאר פנוי. בזמן משחק הצ'אט יכול להישאר עליו.",
+  a4:"<b>סוכנים ועוזרים:</b> מחלקים עבודה גדולה בין סוכני עזר וצוות מודלים, ובודקים את התוצאה. כל שלב מוצג בצ'אט.",
+  a5:"<b>תיבת משימות:</b> מתזמנים עבודות למודל המקומי שלך או לשירותי ה-AI שחיברת, בוחרים איזה ספק עושה מה, ורואים את השימוש בכל אחד.",
+  a6:"<b>צ'אט מוביל:</b> צ'אט מנהל שמכיר את הלוח שלך. הוא אומר מה מחכה, מבקש אישורים, בודק שמשימה לא כבר בוצעה, ושולח כל עבודה למקום הנכון.",
+  a7:"<b>מחברי MCP:</b> מוסיפים שרתי MCP לפי כתובת או מתקינים שרתים ארוזים. KesherAI יכול גם להיות מחבר ל-Claude, כדי להוסיף משימות מחקר, עיצוב וקוד.",
+  a8:"<b>מהטלפון:</b> אפליקציית אנדרואיד מתחברת למחשב שלך, ולכן הצ'אט, האישורים, המשימות והצ'אט המוביל עובדים מכל מקום.",
+  gK:"למפתחי משחקים",
+  gH:"Unreal, Unity ו-Godot, מתוך הצ'אט",
+  gP:"תוסף או חבילה מחברים את KesherAI לעורך שלך. מתארים את השינוי, רואים אותו כהבדלים, ומאשרים לפני שהוא נוגע בסצנה.",
+  g1:"<b>סביבת עבודה למנוע:</b> לשוניות לעץ הסצנה והמאפיינים, תצוגה של הסצנה, קוד וקונסולה. נפתחת ככרטיס בצ'אט, ובמסך מלא בטלפון.",
+  g2:"<b>תצוגת סצנה חיה:</b> רואים את תמונת העורך מתעדכנת, בגרסה קלה יותר בטלפון. אפשר לשחק בטלפון ב-build של Unity או Godot לאינטרנט.",
+  g3:"<b>הבדלי סצנה עם אישור:</b> כל שינוי מראה מה נוסף, הוסר או השתנה. עריכות ב-Unity מקבלות נקודת שחזור וצעד Undo אחד לכל תור בצ'אט.",
+  g4:"<b>גרף חומרים:</b> בונים חומרי צמתים מהצ'אט עם תצוגה מקדימה חיה, ומייצאים ל-Shader Graph של Unity או לחומר של Unreal.",
+  g5:"<b>סוכן שלבים ו-ProBuilder:</b> בונים שלב בקופסאות אפורות מתוך מילים (בלוקים, מדרגות, שליפות עם ProBuilder של Unity), ומסדרים אובייקטים.",
+  g6:"<b>מומחי מנוע:</b> חומרים ועיצוב שלבים עוברים לסוכן מומחה שבודק את התוצאה שלו ומנסה שוב פעם אחת.",
+  g7:"<b>Blueprints וסקריפטים חזותיים:</b> קוראים ועורכים Blueprints ב-Unreal, Visual Scripting ב-Unity וסצנות ב-Godot, עם כפתור בדיקה שמריץ את התוצאה.",
+  tK:"טיולים",
+  tH:"טיסות, לינה וסיורים, עם מחירים בשקלים קודם",
+  tP:"מבקשים טיול בצ'אט, או פותחים את עמוד הטיולים. אתה משווה בעצמך; KesherAI לא מזמין בשבילך כלום.",
+  t1:"<b>לוח מחירי טיסות בצ'אט:</b> מפת חום חודשית עם הימים הזולים ביותר, שקלים קודם (דולרים או מטבע אחר כשמבקשים), וסינון לטיסות ישירות, קונקשנים וכרטיסים מפוצלים.",
+  t2:"<b>שמירה, השוואה ומעקב:</b> שומרים אפשרויות, מציבים שתיים עד ארבע זו ליד זו, ומקבלים התראה בטלפון כשמחיר יורד ליעד שלך.",
+  t3:"<b>עמוד טיולים משלו:</b> טיסות, לינה וסיורים במקום אחד, במחשב ובטלפון.",
+  t4:"<b>פרטי כבר בתכנון:</b> החיפושים נפתחים בלשונית דפדפן פרטית, לכרטיסים מפוצלים יש אזהרת העברה עצמית ברורה, ולא צריך חשבון.",
+  c10h:"להתאים לך",
+  c10p:"תוספים, סקילים, פרסונות, מחברי MCP ו-API תואם OpenAI ב-/v1. גיבוי פרויקטים ל-Google Drive או לכל תיקייה מסונכרנת.",
+  c11h:"מוכן בשבילך",
+  c11p:"בוחר מודלים שמתאימים למחשב שלך ומדרג כל אחד לפי החומרה, עם זמנים משוערים. עובד גם עם שלט, כולל ROG Ally.",
+  v69b:"0.6.569.",
+  v69:"הצ'אט יכול להישאר על מודל המעבד הקטן בזמן משחק, כלי ProBuilder ל-Unity, מחירי טיסות בשקלים קודם, והצעות לעריכה הבאה בעורך הקוד בטלפון.",
+  v68b:"0.6.568.",
+  v68:"הורדות שורדות סגירה של האפליקציה, בורר צ'אט חדש, מנהל דיסק, כפתור בדיקת מודל, כרטיסים בצ'אט המוביל, ולשונית Gemini קוד במשימות. Claude יכול להוסיף משימות מחקר, עיצוב וקוד דרך המחבר.",
+  v67b:"0.6.567.",
+  v67:"עמוד המחקרים מציג כל מחקר, גם כאלה שרצו מתיבת המשימות. תצוגות עיצוב נפתחות במסך מלא עם זום.",
+  v66b:"0.6.566.",
+  v66:"בורר מודלים מסודר יותר: חיפוש קודם, מודל המעבד למעלה, אחריו מודלי המחשב ואז הספקים שלך. אותו סדר בטלפון.",
+  v65b:"0.6.565.",
+  v65:"לשונית ספקים עם שימוש לכל ספק, כרטיס מנועים וכלים בעמוד הבריאות, והמתקין מודיע כשעדכון לא הותקן.",
+  n8b:"מנועי משחקים, מתוך הצ'אט.",
+  n8:"סביבת עבודה למנוע, תצוגת סצנה חיה, הבדלי סצנה שמאשרים, גרפי חומרים וסוכן שלבים. Unreal, Unity ו-Godot.",
+  n9b:"סוכנים וצ'אט מוביל.",
+  n9:"תיבת משימות עם כמה ספקים, סוכני עזר, צ'אט מנהל עם כרטיסי אישור, ומחברי MCP.",
+  n10b:"טיולים.",
+  n10:"לוח מחירי טיסות, עמוד טיולים, טיולים שמורים והתראות מחיר.",
+  r7:"כלים בצ'אט, תיבת משימות, צ'אט מוביל, מחברי MCP",
+  r8:"סביבת עבודה למנועי משחק וכלי טיולים",};
 const EN = {}; document.querySelectorAll("[data-t]").forEach(el => EN[el.dataset.t] = el.innerHTML);
 let lang = "en"; try { lang = localStorage.getItem("kesher-lang") || (/^he/.test(navigator.language) ? "he" : "en"); } catch (e) {}
 const NAMES = { home:["Chat","צ'אט"], study:["Study","לימודים"], models:["Models & downloads","מודלים והורדות"], images:["Images","תמונות"], canvas:["Canvas","Canvas"], nodes:["Nodes (ComfyUI)","Nodes (ComfyUI)"],
