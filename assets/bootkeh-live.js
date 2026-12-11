@@ -633,6 +633,7 @@
   }
   // all answered → write and send everyone's info, put the choosers back to sleep
   async function checkBcast(force) {
+    if (window.BKAuto && window.BKAuto.owns()) return;   // the computer runs this game (assets/bootkeh-auto.js)
     const b = ST.bcast, st = ST.game || {}; if (!b || b.done || b.night !== st.day || st.phase !== "night") return;
     if (!force && bcastWaiting().length) return;
     b.done = true;
@@ -813,6 +814,7 @@
     if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.s, keep.e); } catch (e) {} } }
   }
   function draw(box) {
+    if (window.BKAuto && window.BKAuto.owns()) { box.innerHTML = window.BKAuto.html(); return; }   // public screen only, no roles
     const g = B() && B().liveGame && B().liveGame();
     if (!g) {
       box.innerHTML = `<div class="bk-lp bk-lp-empty"><b>${tr("הפעלת משחק", "Run the game")}</b>
@@ -1387,5 +1389,7 @@
 
   window.BKLive = { devMode, decide: decideOpt, toggleRcpt, sendCustom, pickRole, endDay, declareWin, dismissWin: () => { ST.win = null; render(); }, runWake, runSend, runGo, pickSeat, sendPick, gotIt, useChip, sendInfo, editInfo: (seat, v) => { ST.edit[seat] = v; }, ieToggle: o => { ST.ieOpen = o; },
     groupSend, openLobby, startFlow, toggleDeath, announceDawn, openRoles, closeRoles, attach, render, syncSeats, setPhase, announce, openNom, toggleHand, closeNom, sendNight, draft: (seat, v) => { ST.draft[seat] = v; },
-    toggleManual: () => { ST.manual = !ST.manual; render(); }, openDevAll, devAllUrl, startVote, addTime, setTime, autoNight, autoText, broadcastNight, checkBcast, endNightAuto, announcePreset, playerNom, playerDay, pickDay, setNote, autoToggle: o => { ST.autoOpen = o; }, openPlayer, enableAlerts, playerVote, playerDefend, toggleReveal };
+    toggleManual: () => { ST.manual = !ST.manual; render(); }, openDevAll, devAllUrl, startVote, addTime, setTime, autoNight, autoText, broadcastNight, checkBcast, endNightAuto, announcePreset, playerNom, playerDay, pickDay, setNote, autoToggle: o => { ST.autoOpen = o; }, openPlayer, enableAlerts, playerVote, playerDefend, toggleReveal,
+    // for the computer storyteller (assets/bootkeh-auto.js)
+    _auto: { ST, tally, needed, winState, actsTonight, poisonedTonight, applyEffect, key, notice, phaseName, runState, rulesCtx, times, mirrorLocal } };
 })();
