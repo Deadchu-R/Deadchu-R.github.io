@@ -227,7 +227,9 @@
         const hashStr = window.location.hash.substring(1);
         const match = hashStr.match(/s=([A-Za-z0-9+/=]+)/);
         if (match) {
-          const decoded = JSON.parse(atob(match[1]));
+          const raw = atob(match[1]);   // the link is UTF-8 (sendSms), so Hebrew names come back whole
+          let txt = raw; try { txt = decodeURIComponent(escape(raw)); } catch (_) {}
+          const decoded = JSON.parse(txt);
           const role = getRole(decoded.roleId) || getRole("empath");
           player = {
             id: playerId,
