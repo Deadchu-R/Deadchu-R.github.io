@@ -113,9 +113,21 @@
   // The game loop — once a second, one step at a time
   // =============================================================================================
   let busy = false;
+  const ME = Math.random().toString(36).slice(2);
+  // only one open window runs the game (a second tab or the developer view would run every step twice)
+  function lead(gid) {
+    if (document.documentElement.classList.contains("bk-devall")) return false;
+    const k = "bk_auto_lead_" + gid, t = Date.now();
+    let v = null; try { v = JSON.parse(localStorage.getItem(k) || "null"); } catch (e) {}
+    if (v && v.id !== ME && t - v.at < 4000) { A = null; return false; }   // another window runs it: re-read its state next time
+    if (v && v.id !== ME) A = null;   // taking over from a closed window: start from what it saved
+    try { localStorage.setItem(k, JSON.stringify({ id: ME, at: t })); } catch (e) {}
+    return true;
+  }
   // one step of the game, run every second while the computer owns the live game
   async function tick() {
     if (busy || !owns() || !X()) return;
+    if (!lead(flag().gid)) return;
     const a = S(), st = X().ST.game; if (!a || !st) return;
     document.body.classList.add("bk-auto-on");
     keepNews(a, st); wakeLock();
