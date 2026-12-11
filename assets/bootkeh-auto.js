@@ -116,7 +116,7 @@
   const ME = Math.random().toString(36).slice(2);
   // only one open window runs the game (a second tab or the developer view would run every step twice)
   function lead(gid) {
-    if (document.documentElement.classList.contains("bk-devall")) return false;
+    if (document.documentElement.classList.contains("bk-devall") || /[?&]g=/.test(location.search)) return false;   // the developer view or a player's page
     const k = "bk_auto_lead_" + gid, t = Date.now();
     let v = null; try { v = JSON.parse(localStorage.getItem(k) || "null"); } catch (e) {}
     if (v && v.id !== ME && t - v.at < 4000) { A = null; return false; }   // another window runs it: re-read its state next time
@@ -126,8 +126,8 @@
   }
   // one step of the game, run every second while the computer owns the live game
   async function tick() {
-    if (busy || !owns() || !X() || !X().ST.game || X().ST.gid !== flag().gid) return;   // only the page that shows the live game
-    if (!lead(flag().gid)) return;
+    if (!owns() || !X() || !X().ST.game || X().ST.gid !== flag().gid) return;   // only the page that shows the live game
+    if (!lead(flag().gid) || busy) return;   // the lock is renewed even while a long step runs
     const a = S(), st = X().ST.game; if (!a || !st) return;
     document.body.classList.add("bk-auto-on");
     keepNews(a, st); wakeLock();
