@@ -78,9 +78,9 @@
   }
   /** Called after the page loads: brings back the storyteller game kept on this device. */
   function restore() {
+    ready = true;
     applyMode(); renderPicker();
     try { S = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { S = null; }
-    ready = true;
     if (mode() !== "st" || !S || !S.snap || !(S.snap.players || []).length) { if (mode() === "st" && players().length && !S) newGame(); return; }
     const s = st(), get = B().getRole;
     s.players = S.snap.players.map(x => Object.assign({}, x, { role: get(x.roleId) || get("empath"), isSent: false, isRevealed: false, hasGhostVote: true }));
