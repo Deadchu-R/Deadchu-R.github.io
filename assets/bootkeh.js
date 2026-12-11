@@ -220,9 +220,9 @@
     if (!portal) return;
     portal.style.display = "flex";
 
-    // Decode session from hash if available
-    let player = state.players.find(p => p.id === playerId);
-    if (!player && window.location.hash) {
+    // Decode session from hash if available. The link wins over a game kept on this device: it can carry a later night's info.
+    let player = null;
+    if (window.location.hash) {
       try {
         const hashStr = window.location.hash.substring(1);
         const match = hashStr.match(/s=([A-Za-z0-9+/=]+)/);
@@ -244,6 +244,7 @@
         }
       } catch (_) {}
     }
+    if (!player) player = state.players.find(p => p.id === playerId);
 
     if (!player) {
       player = state.players[0] || {
