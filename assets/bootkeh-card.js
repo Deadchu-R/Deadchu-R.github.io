@@ -184,10 +184,10 @@
     const p = draw(o).then(blob => {
       const url = URL.createObjectURL(blob);
       cache.set(key, { url, blob, name: (o.roleName || "card").replace(/[^\w֐-׿-]+/g, "_") + ".png" });
-      document.querySelectorAll(`img[data-bkc="${key}"]`).forEach(im => { im.src = url; im.closest(".bk-card") && im.closest(".bk-card").classList.remove("loading"); });
+      document.querySelectorAll(`img[data-bkc="${key}"]`).forEach(im => { im.src = url; im.closest(".bk-pcard") && im.closest(".bk-pcard").classList.remove("loading"); });
     }).catch(e => {
       console.warn("bootkeh card:", e);
-      document.querySelectorAll(`.bk-card[data-bkc="${key}"]`).forEach(f => f.classList.add("failed"));
+      document.querySelectorAll(`.bk-pcard[data-bkc="${key}"]`).forEach(f => f.classList.add("failed"));
     }).finally(() => pending.delete(key));
     pending.set(key, p);
   }
@@ -203,9 +203,9 @@
     const done = cache.get(key);
     const alt = esc(`${o.roleName} — ${o.boxText}`);
     const he = o.lang === "he";
-    return `<figure class="bk-card${done ? "" : " loading"}" data-bkc="${key}">
+    return `<figure class="bk-pcard${done ? "" : " loading"}" data-bkc="${key}">
       <img data-bkc="${key}" alt="${alt}"${done ? ` src="${done.url}"` : ""} decoding="async">
-      <figcaption><button type="button" class="bk-card-save" onclick="window.BKCard.share('${key}')">${he ? "📥 שמור / שתף תמונה" : "📥 Save / share picture"}</button></figcaption>
+      <figcaption><button type="button" class="bk-pcard-save" onclick="window.BKCard.share('${key}')">${he ? "📥 שמור / שתף תמונה" : "📥 Save / share picture"}</button></figcaption>
     </figure>`;
   }
 
