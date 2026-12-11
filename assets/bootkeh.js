@@ -1382,6 +1382,7 @@
     swapSeats(state.moveFrom, playerId);
     state.moveFrom = null;
     renderBoardView(); renderCardsView(); renderSheetView();
+    if (window.BKLive && document.getElementById("bkLivePanel")) window.BKLive.render();   // the old live game no longer matches the seats
   }
 
   /** Swaps two players' seats, renumbers everyone, and works the first-night info out again for the new neighbours. */

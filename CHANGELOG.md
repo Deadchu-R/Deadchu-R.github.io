@@ -7,6 +7,7 @@ The Action's `Rebuild site [skip ci]` commits are left out.
 Format for new entries: `- **Area:** what changed, for the visitor/owner (hash)`. Areas: Site, Editor, AI, Résumé, Styles, TV, Build, Docs.
 
 ## 2026-12-11
+- **Bootkeh:** after moving players between seats, the live game panel refreshes at once and offers to start the game again with the new seats.
 - **Bootkeh:** 🔀 move players between seats on the seating circle (tap a player, then the seat they move to), to match where people already sit. Everyone keeps their role; seat numbers, the red herring and the first-night info follow the new order.
 - **Bootkeh:** five looks for the info card to pick from under the card (old parchment, moonlit night, blood & clock, stained glass, clean & modern); the pick is kept on that device, and a template image becomes its own look.
 - **Bootkeh:** the player's info now comes as a picture, drawn in the browser when they open it (a card template + their seat, character, good/evil and info), with a save / share button. Template goes in assets/bootkeh/card/; with none, a parchment card is drawn. Hebrew names in the offline card link now show correctly.
