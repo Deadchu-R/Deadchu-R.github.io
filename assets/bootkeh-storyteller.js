@@ -106,6 +106,18 @@
     for (const [name, list] of Object.entries(picks)) { const p = byName(name); if (p) out[p.seat] = list.map(n => (byName(n) || {}).seat).filter(Boolean); }
     return out;
   }
+  /** Tonight's dawn from the rules helper, plus the Pukka's victim from last night (the shared helper only sees one night). */
+  function dawnRes(lang) {
+    const res = R().resolveNight(players(), acts(), lang || (he() ? "he" : "en"));
+    const prev = N() > 1 ? ((S.picks || {})[N() - 1] || {}) : {};
+    players().filter(p => p.role && p.role.id === "pukka" && p.isAlive !== false).forEach(d => {
+      const q = byName((prev[d.name] || [])[0]);
+      if (!q || q.isAlive === false || q.seat === d.seat || res.deaths.includes(q.seat)) return;
+      if ((res.protected || []).includes(q.seat)) res.notes.push(tr(`${q.name} הורעל אתמול בידי הפוקה, אבל מוגן הלילה — לא מת.`, `${q.name} was poisoned by the Pukka last night but is protected tonight — no death.`));
+      else { res.deaths.push(q.seat); res.notes.push(tr(`${q.name} הורעל אתמול בידי הפוקה — מת הלילה.`, `${q.name} was poisoned by the Pukka last night — dies tonight.`)); }
+    });
+    return res;
+  }
   /** Who is poisoned tonight (by tonight's choices). */
   function poisoned() { try { return R() ? R().resolveNight(players(), acts(), he() ? "he" : "en").poisoned : []; } catch (e) { return []; } }
   /** The suggestions for one player tonight: [{label, text, truth, kind}] (truth: true / false / null). */
@@ -255,7 +267,7 @@
   function woken() {
     const Rr = R(); if (!Rr) return [];
     let dying = [];   // the Ravenkeeper wakes only on the night they die
-    try { dying = Rr.resolveNight(players(), acts(), "en").deaths; } catch (e) {}
+    try { dying = dawnRes("en").deaths; } catch (e) {}
     return Rr.nightOrder(players(), N() === 1).map(x => x.p).filter(p => Rr.shown(p).id !== "ravenkeeper" || p.isAlive === false || dying.includes(p.seat));
   }
   /** One player's row: what they do tonight, what they chose, the suggestions, the text box and show / send. */
@@ -316,7 +328,7 @@
     const written = wake.filter(p => (bag("notes")[p.name] || "").trim()).length;
     let dawn = "";
     if (R()) { try {
-      const res = R().resolveNight(players(), acts(), he() ? "he" : "en");
+      const res = dawnRes();
       const deaths = res.deaths.map(bySeat).filter(Boolean);
       dawn = `<section class="bk-lp-sec"><h4>🌅 ${tr(`בוקר אחרי לילה ${n}`, `Dawn after night ${n}`)}</h4>
         ${deaths.length ? `<p class="bk-hint">${tr("לפי מה שנבחר הלילה, כנראה מת:", "From tonight's choices, probably dead:")}</p><div class="bk-sto-seats">${deaths.map(q => `<button type="button" class="${q.isAlive === false ? "on" : ""}" onclick="window.BKST.toggleAlive(${Q(q.name)})">${q.isAlive === false ? "💀" : "☠"} ${q.seat}. ${esc(first(q.name))}</button>`).join("")}</div>` : `<p class="bk-hint">${tr("סמן מי בחר במי, ואחשב מי כנראה מת (מוגנים, מורעלים).", "Mark who chose whom and I'll work out who probably died (protected, poisoned).")}</p>`}
