@@ -126,7 +126,7 @@
   }
   // one step of the game, run every second while the computer owns the live game
   async function tick() {
-    if (busy || !owns() || !X()) return;
+    if (busy || !owns() || !X() || !X().ST.game || X().ST.gid !== flag().gid) return;   // only the page that shows the live game
     if (!lead(flag().gid)) return;
     const a = S(), st = X().ST.game; if (!a || !st) return;
     document.body.classList.add("bk-auto-on");
@@ -196,7 +196,7 @@
       if (!actOf(n.raven.seat, n.raven.id)) note(tr(`${N(bySeat(n.raven.seat))} (שומר העורבים) לא בחר בזמן.`, `${N(bySeat(n.raven.seat))} (Ravenkeeper) didn't choose in time.`));
       n.stage = "info";
     }
-    if (n.stage === "info") { await sendInfo(n, first); n.stage = "read"; n.until = now() + times().read * 1000; return; }
+    if (n.stage === "info") { n.stage = "read"; n.until = now() + times().read * 1000; save(); await sendInfo(n, first); return; }   // marked first: a failed step is never sent twice
     if (n.stage === "read") {
       const seenAll = n.to.every(seat => { const d = X().ST.players[seat]; return d && d.seen && d.seen.at >= n.sent; });
       if (!seenAll && now() < n.until) return;
@@ -302,7 +302,7 @@
     if (n.to.length) await C().pushInfos(X().ST.gid, items.filter(x => x.key).map(({ key, text, label }) => ({ key, text, label })));
     items.forEach(x => note(`${N(bySeat(x.seat))}: ${x.text}`));
     const sleepers = Object.keys(n.ids).concat(n.raven ? [String(n.raven.seat)] : []);
-    await Promise.all(sleepers.map(s => C().wake(X().ST.gid, X().key(+s), null).catch(() => {})));
+    await Promise.all(sleepers.map(s => X().key(+s) ? Promise.resolve().then(() => C().wake(X().ST.gid, X().key(+s), null)).catch(() => {}) : null));
   }
 
   // ---- the evening: accusations and votes ----
