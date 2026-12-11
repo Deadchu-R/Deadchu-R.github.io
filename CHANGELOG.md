@@ -6,6 +6,9 @@ The Action's `Rebuild site [skip ci]` commits are left out.
 
 Format for new entries: `- **Area:** what changed, for the visitor/owner (hash)`. Areas: Site, Editor, AI, Résumé, Styles, TV, Build, Docs.
 
+## 2026-12-11
+- **Bootkeh:** a picture for every character beside the role info a player gets: their private page, the offline card link and the storyteller's card for that player (`assets/bootkeh-art.js`). Pictures go in `assets/bootkeh/roles/<role id>.webp|png|jpg`; build.py lists them in `assets/bootkeh-art-list.js` and makes .webp copies. Roles without a picture show a framed placeholder with their emoji. Frame shape and size are CSS variables (`--bk-art-*` in bootkeh-medieval.css), ready for the final look.
+
 ## 2026-12-05
 - **KesherAI page:** updated to v0.6.569 in English and Hebrew: new lead sections (local AI that uses tools, game-engine tools, travel), reordered feature cards, recent versions in "What changed", roadmap and meta text; screenshots still to come (KesherAI/NEXT-SCREENSHOTS.md).
 - **KesherAI page:** new screenshots of the Lead chat, Travel page, task inbox and home, in both languages, and the phone gallery shows the Lead chat too; the list of screens still to capture is in KesherAI/NEXT-SCREENSHOTS.md.

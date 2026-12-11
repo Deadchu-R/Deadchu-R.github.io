@@ -261,7 +261,7 @@
     if (badgeEl) badgeEl.textContent = `${state.lang === "he" ? "מושב" : "Seat"} #${player.seat} · ${player.name}`;
 
     const iconEl = $("#portalRoleIcon");
-    if (iconEl) iconEl.textContent = r.icon;
+    if (iconEl) { if (window.BKArt) iconEl.innerHTML = window.BKArt.html(r, "lg"); else iconEl.textContent = r.icon; }   // the character picture (bootkeh-art.js)
 
     const nameEl = $("#portalRoleName");
     if (nameEl) nameEl.textContent = roleName;
@@ -1467,7 +1467,7 @@
           </div>
           <div class="bootkeh-player-card-body">
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-              <span style="font-size:28px;">${r.icon}</span>
+              ${window.BKArt ? window.BKArt.html(r, "sm") : `<span style="font-size:28px;">${r.icon}</span>`}
               <div>
                 <div style="font-weight:700;font-size:15px;color:#fff;">${esc(roleName)}</div>
                 <span class="bk-dist-pill ${r.type}">${r.type.toUpperCase()}</span>
@@ -1855,7 +1855,7 @@
       }
       const he = d.lang !== "en";
       set("portalPlayerBadge", `${he ? "מושב" : "Seat"} #${d.seat} · ${d.name}`);
-      set("portalRoleIcon", d.icon || "🎭");
+      if (window.BKArt) set("portalRoleIcon", window.BKArt.html(d, "lg", d.icon), true); else set("portalRoleIcon", d.icon || "🎭");
       set("portalRoleName", he ? (d.name_he || d.name_en) : (d.name_en || d.name_he));
       set("portalCategoryPill", `<span class="bk-dist-pill ${esc(d.type)}">${esc(String(d.type || "").toUpperCase())}</span> <span class="bk-dist-pill ${esc(d.alignment)}">${d.alignment === "evil" ? (he ? "רעים 😈" : "Evil 😈") : (he ? "טובים 🛡️" : "Good 🛡️")}</span>`, true);
       set("portalRoleAbility", he ? (d.ability_he || d.ability_en) : (d.ability_en || d.ability_he));

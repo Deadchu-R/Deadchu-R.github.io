@@ -259,3 +259,22 @@ details.bk-form-group > summary::after { content: "▾"; color: var(--bk-gold); 
 details.bk-form-group[open] > summary::after { transform: rotate(180deg); }
 .bootkeh-tab-btn.active { box-shadow: inset 0 -3px 0 var(--bk-gold), 0 8px 18px rgba(0, 0, 0, .6) !important; }
 @media (max-width: 760px) { .bootkeh-tab-btn.active { box-shadow: none !important; } }
+
+/* ---- the character picture beside a role's info (assets/bootkeh-art.js). The frame's shape and size are set here in one
+   place, so the final look (from the owner's reference picture) is a change of these variables. */
+.bk-art { --bk-art-ratio: 1 / 1; --bk-art-radius: 10px; --bk-art-ring: #b58a2c;
+  position: relative; margin: 0 auto; flex: none; width: var(--bk-art-size, 96px); max-width: 100%; aspect-ratio: var(--bk-art-ratio);
+  border-radius: var(--bk-art-radius); overflow: hidden; box-sizing: border-box;
+  border: 2px solid var(--bk-art-ring); box-shadow: 0 0 0 3px #2a1a0c, 0 0 0 4px rgba(181, 138, 44, .7), 0 8px 22px rgba(0, 0, 0, .45);
+  background: radial-gradient(circle at 50% 38%, #fbf1d9 0%, #e8d4a8 60%, #cdb07a 100%); }
+.bk-art.lg { --bk-art-size: min(200px, 56vw); margin-bottom: 10px; }
+.bk-art.md { --bk-art-size: 96px; }
+.bk-art.sm { --bk-art-size: 56px; --bk-art-radius: 8px; margin: 0; box-shadow: 0 0 0 2px #2a1a0c, 0 4px 10px rgba(0, 0, 0, .4); }
+.bk-art.townsfolk { --bk-art-ring: #3b82c4; } .bk-art.outsider { --bk-art-ring: #2a9d8f; }
+.bk-art.minion { --bk-art-ring: #c2611f; } .bk-art.demon { --bk-art-ring: #a11b1b; }
+.bk-art.traveller, .bk-art.traveler { --bk-art-ring: #7c4dbe; } .bk-art.fabled { --bk-art-ring: #b58a2c; }
+.bk-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bk-art-ph { position: absolute; inset: 0; display: grid; place-items: center; line-height: 1; font-size: calc(var(--bk-art-size, 96px) * .46);
+  filter: drop-shadow(0 2px 4px rgba(60, 35, 10, .35)) sepia(.15); }
+.bk-art.empty::after { content: ""; position: absolute; inset: 5px; border: 1px dashed rgba(90, 55, 20, .35); border-radius: calc(var(--bk-art-radius) - 4px); pointer-events: none; }
+.bootkeh-portal-icon:has(.bk-art) { font-size: 0; filter: none; }
