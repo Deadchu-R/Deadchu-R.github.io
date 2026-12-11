@@ -173,6 +173,7 @@
         evil.forEach(p => { n.early[p.seat] = 1; }); save();
         if (evil.length) await C().pushInfos(X().ST.gid, evil.map(p => ({ key: X().key(p.seat), text: p.firstNightInfo, label: label() })));
       }
+      if (st.seats) { X().mirrorLocal(st.seats); X().ST.run = null; }   // the dead don't wake, even if this page missed a death
       poisonNeighbours(true);
       await LV().broadcastNight();
       n.ids = Object.assign({}, (X().ST.bcast && X().ST.bcast.ids) || {});
