@@ -300,7 +300,7 @@
       alignment: x.alignment || "",
       roleName: roleName || "",
       pills: [typeName, team].filter(Boolean).join(" · "),
-      boxTitle: info ? (he ? "המידע שלך" : "Your info") : (he ? "היכולת שלך" : "Your ability"),
+      boxTitle: x.boxTitle || (info ? (he ? "המידע שלך" : "Your info") : (he ? "היכולת שלך" : "Your ability")),
       boxText: info || ability || "",
     };
   }
@@ -322,7 +322,7 @@
   const inputs = new Map();   // key → what the card was asked to show, to redraw it in another style
 
   /**
-   * The card picture as HTML. x: { role, seat, name, alignment, info, lang } — role is a role object (or a saved
+   * The card picture as HTML. x: { role, seat, name, alignment, info, lang, boxTitle? } — role is a role object (or a saved
    * player-page record with name_he, ability_he, type, icon, roleId). The picture fills in as soon as it is drawn.
    * Under it: the style picker and the save / share button.
    */

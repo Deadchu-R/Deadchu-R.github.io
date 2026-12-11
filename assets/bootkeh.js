@@ -238,7 +238,8 @@
             roleId: decoded.roleId,
             role,
             alignment: decoded.alignment,
-            firstNightInfo: decoded.info
+            firstNightInfo: decoded.info,
+            night: +decoded.night || 0   // storyteller mode sends a later night's info in the same link
           };
         }
       } catch (_) {}
@@ -264,7 +265,7 @@
 
     const iconEl = $("#portalRoleIcon");
     if (iconEl) {   // the player's info as a picture drawn now (bootkeh-card.js), else the character picture (bootkeh-art.js)
-      if (window.BKCard) iconEl.innerHTML = window.BKCard.html({ role: r, seat: player.seat, name: player.name, alignment: player.alignment, info: player.firstNightInfo, lang: state.lang });
+      if (window.BKCard) iconEl.innerHTML = window.BKCard.html({ role: r, seat: player.seat, name: player.name, alignment: player.alignment, info: player.firstNightInfo, lang: state.lang, boxTitle: player.night ? (state.lang === "he" ? `לילה ${player.night}` : `Night ${player.night}`) : "" });
       else if (window.BKArt) iconEl.innerHTML = window.BKArt.html(r, "lg"); else iconEl.textContent = r.icon;
     }
 
@@ -283,6 +284,7 @@
     if (abilityEl) abilityEl.textContent = ability;
 
     const fnEl = $("#portalFirstNight");
+    if (fnEl && player.night && fnEl.previousElementSibling) fnEl.previousElementSibling.textContent = state.lang === "he" ? `🌙 המידע שלך ללילה ${player.night}:` : `🌙 Your info for night ${player.night}:`;
     if (fnEl) fnEl.textContent = player.firstNightInfo || (state.lang === "he" ? "אין מידע מיוחד בלילה הראשון. בהצלחה!" : "No special first-night info. Good luck!");
 
     // Initially show curtain overlay for privacy
@@ -524,6 +526,7 @@
       if (liveSaved.rules) state.rules = liveSaved.rules;
       state.playerCount = state.players.length;
     }
+    if (window.BKST) window.BKST.restore();   // storyteller mode: bring back the game kept on this device
 
     // Check if opening as player from WhatsApp link (?player=seat_1 or #p=seat_1)
     const urlParams = new URLSearchParams(window.location.search);
@@ -594,6 +597,7 @@
     try { renderRosterInputs(); renderPresets(); initCustomRolesMatrix(); updatePanels(); renderBackBar(state.activeTab || "setup"); showVersion(); renderQuick(); renderStoryteller(); renderSavedPlayersList(); } catch (e) { console.warn(e); }
     if (window.BKSets) window.BKSets.renderSelect();
     if (window.BKLive && document.getElementById("bkLivePanel")) window.BKLive.render();
+    if (window.BKST) { window.BKST.renderPicker(); window.BKST.render(); }
     if (window.BKI18n) window.BKI18n.apply(state.lang);   // the fixed texts of the page
     // the button names the OTHER language
     document.querySelectorAll('[onclick*="toggleLanguage"]').forEach(b => { const sp = b.querySelector("span") || b; sp.textContent = state.lang === "he" ? "English" : "עברית"; b.setAttribute("aria-label", state.lang === "he" ? "Switch to English" : "החלף לעברית"); });
@@ -618,7 +622,7 @@
     $$(".bootkeh-view").forEach(v => {
       v.classList.toggle("active", v.id === `view-${tab}`);
     });
-    if (tab === "board") { renderBoardView(); if (window.BKLive) window.BKLive.attach(); }
+    if (tab === "board") { renderBoardView(); if (window.BKLive) window.BKLive.attach(); if (window.BKST) window.BKST.render(); }
     if (tab === "sheet") renderSheetView();
     if (tab === "cards") renderCardsView();
   }
@@ -1161,11 +1165,14 @@
     renderBoardView();
     renderSheetView();
     renderCardsView();
+    if (window.BKST) window.BKST.dealt();   // storyteller mode: a new deal starts a new notebook
     if (autoSwitch) {
       setTab("board");
       SoundFX.playGong();
-      // straight into the game: make the private pages and open "send to everyone" (one group link)
-      if (window.BKLive && window.BKCloud && window.BKCloud.ok !== false) window.BKLive.startFlow();
+      // straight into the game: make the private pages and open "send to everyone" (one group link) —
+      // not in storyteller mode, where the game runs at the table with no player pages (assets/bootkeh-storyteller.js)
+      const stMode = window.BKST && window.BKST.mode() === "st";
+      if (!stMode && window.BKLive && window.BKCloud && window.BKCloud.ok !== false) window.BKLive.startFlow();
     }
   }
 
@@ -1377,12 +1384,13 @@
 
   /** A tap on a seat: in move mode, pick a player and then the seat they move to; otherwise open the player's details. */
   function seatTap(playerId) {
-    if (!state.moveSeats) return openPlayerDetailsModal(playerId);
+    if (!state.moveSeats) return window.Bootkeh.openPlayerDetailsModal(playerId);
     if (!state.moveFrom || state.moveFrom === playerId) { state.moveFrom = state.moveFrom === playerId ? null : playerId; return renderBoardView(); }
     swapSeats(state.moveFrom, playerId);
     state.moveFrom = null;
     renderBoardView(); renderCardsView(); renderSheetView();
     if (window.BKLive && document.getElementById("bkLivePanel")) window.BKLive.render();   // the old live game no longer matches the seats
+    if (window.BKST) window.BKST.changed();   // storyteller mode keeps the new seating
   }
 
   /** Swaps two players' seats, renumbers everyone, and works the first-night info out again for the new neighbours. */
@@ -2349,6 +2357,8 @@
     liveGame,
     saveLive,
     renderBoardView,
+    renderCardsView,
+    renderSheetView,
     init,
     createLiveGame,
     endLiveGame,
@@ -2432,6 +2442,7 @@
         p.isAlive = !p.isAlive;
         renderBoardView();
         if (window.BKLive) window.BKLive.syncSeats();   // everyone's phone sees who is alive
+        if (window.BKST) window.BKST.changed();
       }
     }
   };
