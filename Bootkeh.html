@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Cinzel+Decorative:wght@700;900&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=Rubik:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="assets/bootkeh.css?v=9c3fa812">
-  <link rel="stylesheet" href="assets/bootkeh-medieval.css?v=11c1c524">
+  <link rel="stylesheet" href="assets/bootkeh-medieval.css?v=401e51fc">
   <link rel="stylesheet" href="assets/bootkeh-live.css?v=0976597f">
 </head>
 <body class="bootkeh-body">
@@ -44,7 +44,7 @@
       <div class="bootkeh-logo-wrap">
         <span class="bootkeh-logo-icon">🕰️</span>
         <span class="bootkeh-title">Bootkeh</span>
-        <span class="bk-ver" id="bkVersion" data-v="f0e0dc"></span>
+        <span class="bk-ver" id="bkVersion" data-v="1b519e"></span>
       </div>
     </div>
 
@@ -235,11 +235,12 @@
 
       <!-- Seating Circle Grimoire Stage -->
       <div class="bk-card" style="display:flex;flex-direction:column;align-items:center;padding:30px 20px;">
-        <div style="display:flex;justify-content:space-between;width:100%;margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;width:100%;margin-bottom:16px;">
           <button type="button" id="toggleViewBtn" class="bk-btn sm" onclick="window.Bootkeh.toggleStorytellerView()">
             עין מספר הסיפורים (הצג תפקידים)
           </button>
           <button type="button" class="bk-btn sm" onclick="window.Bootkeh.redeal()">חלק מחדש</button>
+          <button type="button" id="moveSeatsBtn" class="bk-btn sm" aria-pressed="false" onclick="window.Bootkeh.toggleMoveSeats()">🔀 הזז שחקנים</button>
           <div class="bk-legend">
             <span><i class="good"></i>טובים</span>
             <span><i class="evil"></i>רעים</span>
@@ -386,6 +387,6 @@
   <script src="assets/bootkeh-sets.js?v=3b42eef8"></script>
   <script src="assets/bootkeh-rules.js?v=198644db"></script>
   <script src="assets/bootkeh-live.js?v=f9ce94f3"></script>
-  <script src="assets/bootkeh.js?v=49db562f"></script>
+  <script src="assets/bootkeh.js?v=e74dc143"></script>
 </body>
 </html>

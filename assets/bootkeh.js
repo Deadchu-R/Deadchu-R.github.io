@@ -1311,10 +1311,11 @@
       const alignClass = isRevealed ? p.alignment : "";
       const statusClass = p.isAlive ? "" : "dead";
 
+      const picked = state.moveSeats && state.moveFrom === p.id ? " bk-move-from" : "";
       html += `
-        <div class="bootkeh-seat-node bk-throne-seat ${alignClass} ${statusClass}" 
+        <div class="bootkeh-seat-node bk-throne-seat ${alignClass} ${statusClass}${picked}" 
              style="left:${x}%;top:${y}%;" 
-             onclick="window.Bootkeh.openPlayerDetailsModal('${p.id}')"
+             onclick="window.Bootkeh.seatTap('${p.id}')"
              title="${esc(p.name)} (${esc(roleName)})">
           ${THRONE_SVG}
           <span class="bootkeh-seat-num">#${p.seat}</span>
@@ -1327,12 +1328,24 @@
 
     container.innerHTML = html;
     container.classList.toggle("bk-many", N > 8);
+    container.classList.toggle("bk-moving", !!state.moveSeats);
+
+    // moving players between seats: the button's label and a line that says what to tap
+    const he = state.lang === "he", mv = $("#moveSeatsBtn");
+    if (mv) { mv.textContent = state.moveSeats ? (he ? "✓ סיימתי להזיז" : "✓ Done moving") : (he ? "🔀 הזז שחקנים" : "🔀 Move players"); mv.classList.toggle("gold", !!state.moveSeats); mv.setAttribute("aria-pressed", String(!!state.moveSeats)); }
+    let hint = document.getElementById("bkMoveHint");
+    if (!hint) { hint = document.createElement("p"); hint.id = "bkMoveHint"; hint.className = "bk-move-hint"; container.insertAdjacentElement("beforebegin", hint); }
+    const from = state.moveSeats && state.players.find(p => p.id === state.moveFrom);
+    hint.style.display = state.moveSeats ? "" : "none";
+    hint.textContent = !state.moveSeats ? "" : from
+      ? (he ? `עכשיו הקש על המקום ש־${String(from.name).split(" / ")[0]} עובר אליו. השחקן שיושב שם יעבור למקום שלו.` : `Now tap the seat ${String(from.name).split(" / ")[0]} moves to. Whoever sits there takes their place.`)
+      : (he ? "הקש על שחקן, ואז על המקום שאליו הוא עובר. כל שחקן שומר את התפקיד שלו, והמידע ללילה הראשון מחושב מחדש לפי השכנים החדשים." : "Tap a player, then the seat they move to. Everyone keeps their role; first-night info is worked out again for the new neighbours.");
 
     // the same seats as a list (on phones the labels around the table would overlap, so roles are read here)
     let list = document.getElementById("bkSeatList");
     if (!list) { list = document.createElement("div"); list.id = "bkSeatList"; list.className = "bk-seat-list"; container.insertAdjacentElement("afterend", list); }
     list.innerHTML = state.players.map(p => { const r = p.role || {}, show = state.isStorytellerView;
-      return `<button type="button" class="${show ? p.alignment : ""}${p.isAlive ? "" : " dead"}" onclick="window.Bootkeh.openPlayerDetailsModal('${p.id}')">
+      return `<button type="button" class="${show ? p.alignment : ""}${p.isAlive ? "" : " dead"}${state.moveSeats && state.moveFrom === p.id ? " bk-move-from" : ""}" onclick="window.Bootkeh.seatTap('${p.id}')">
         <i>${p.seat}</i>${(p.photo || photoFor(p.name)) ? `<span class="bk-avatar sm"><img src="${p.photo || photoFor(p.name)}" alt=""></span>` : ""}<span class="ic">${show ? r.icon : "👤"}</span><b>${esc(p.name)}</b><small>${show ? esc(state.lang === "he" ? r.name_he : r.name_en) + (p.thinks && getRole(p.thinks) ? " → " + esc(state.lang === "he" ? getRole(p.thinks).name_he : getRole(p.thinks).name_en) : "") + (state.rules && state.rules.redHerring === p.seat ? (state.lang === "he" ? " · פתיון" : " · red herring") : "") : ""}${p.isAlive ? "" : (state.lang === "he" ? " · מת" : " · dead")}</small></button>`; }).join("");
 
     // Update Storyteller Toggle Button label
@@ -1353,6 +1366,40 @@
     const sc = getScript(state.scriptId);
     if (!sc) return "Custom Script";
     return state.lang === "he" ? sc.name_he : sc.name_en;
+  }
+
+  // Moving players between seats, to match where people already sit at the table. Each player keeps their role;
+  // seat numbers, the red herring and the first-night info follow the new order.
+  function toggleMoveSeats() {
+    state.moveSeats = !state.moveSeats; state.moveFrom = null;
+    renderBoardView();
+  }
+
+  /** A tap on a seat: in move mode, pick a player and then the seat they move to; otherwise open the player's details. */
+  function seatTap(playerId) {
+    if (!state.moveSeats) return openPlayerDetailsModal(playerId);
+    if (!state.moveFrom || state.moveFrom === playerId) { state.moveFrom = state.moveFrom === playerId ? null : playerId; return renderBoardView(); }
+    swapSeats(state.moveFrom, playerId);
+    state.moveFrom = null;
+    renderBoardView(); renderCardsView(); renderSheetView();
+  }
+
+  /** Swaps two players' seats, renumbers everyone, and works the first-night info out again for the new neighbours. */
+  function swapSeats(idA, idB) {
+    const ps = state.players, a = ps.findIndex(p => p.id === idA), b = ps.findIndex(p => p.id === idB);
+    if (a < 0 || b < 0 || a === b) return;
+    const hadLive = !!liveGame();
+    const rh = state.rules && state.rules.redHerring ? ps.find(p => p.seat === state.rules.redHerring) : null;
+    [ps[a], ps[b]] = [ps[b], ps[a]];
+    ps.forEach((p, i) => { p.seat = i + 1; p.id = `seat_${i + 1}`; p.isSent = false; });
+    if (state.rules && rh) state.rules.redHerring = rh.seat;
+    for (let i = 0; i < ps.length; i++) state.roster[i] = Object.assign({}, state.roster[i] || {}, { name: ps[i].name, phone: ps[i].phone || "" });
+    if (window.BKRules) {
+      const pool = (state.poolIds || []).map(getRole).filter(Boolean);
+      const ctx = { players: ps, pool, rules: state.rules, lang: state.lang };
+      ps.forEach(p => { const fn = window.BKRules.firstNight(p, ctx); p.firstNightInfo = fn.truth; p.fnAlt = fn.lies; p.fnNote = fn.note; });
+    }
+    if (hadLive) alert(state.lang === "he" ? "סדר הישיבה השתנה, אז צריך ליצור מחדש את הדפים הפרטיים לפני ששולחים לשחקנים." : "The seating changed, so make the private pages again before sending to players.");
   }
 
   function toggleStorytellerView() {
@@ -1645,6 +1692,7 @@
   // Deal the roles again to the same players (new random seats/roles from the current set).
   function redeal() {
     const tab = state.activeTab;
+    state.moveFrom = null;
     generateGame(false); renderBoardView(); renderCardsView(); renderSheetView();
     if (tab) setTab(tab);
   }
@@ -2342,6 +2390,8 @@
     toggleRoleSelection,
     generateGame,
     toggleStorytellerView,
+    toggleMoveSeats,
+    seatTap,
     toggleCardSecret,
     sendWhatsapp,
     copySecretText,
