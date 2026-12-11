@@ -90,10 +90,11 @@
         ctx.restore();
         ctx.fillStyle = "rgba(140, 0, 0, .55)";   // drops of blood along the top
         const r = rnd(3);
-        for (let i = 0; i < 9; i++) { const x = 70 + i * 72 + r() * 20, h = 20 + r() * 70; ctx.beginPath(); ctx.moveTo(x - 7, 40); ctx.quadraticCurveTo(x, 40 + h, x + 7, 40); ctx.fill(); ctx.beginPath(); ctx.arc(x, 40 + h, 7, 0, Math.PI * 2); ctx.fill(); }
+        for (let i = 0; i < 9; i++) { if (i >= 2 && i <= 6) continue; const x = 70 + i * 72 + r() * 20, h = 20 + r() * 70;   // only at the sides, clear of the seat line
+          ctx.beginPath(); ctx.moveTo(x - 7, 40); ctx.quadraticCurveTo(x, 40 + h, x + 7, 40); ctx.fill(); ctx.beginPath(); ctx.arc(x, 40 + h, 7, 0, Math.PI * 2); ctx.fill(); }
         frame(ctx, "#6e5214", "#c9a43a", "#c9a43a");
       },
-      seat: "#d9b98a", ink: "#f6e7c8", good: "#9cc4ff", evil: "#ff6b6b",
+      seat: "#f0d9a8", seatPill: "rgba(12, 1, 2, .82)", ink: "#f6e7c8", good: "#9cc4ff", evil: "#ff6b6b",
       box: "rgba(0, 0, 0, .5)", boxLine: "#c9a43a", boxTitle: "#e0bf62", boxInk: "#f6e7c8",
       artBg: ["#3a0a0e", "#160204"], ringIn: "#c9a43a",
     },
@@ -110,18 +111,18 @@
           [[a, b, d], [a, d, c]].forEach(t => {
             const col = cols[Math.floor(r() * cols.length)];
             const g = ctx.createLinearGradient(t[0][0], t[0][1], t[2][0], t[2][1]);
-            g.addColorStop(0, col); g.addColorStop(1, "#000");
-            ctx.globalAlpha = 0.85; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(...t[0]); ctx.lineTo(...t[1]); ctx.lineTo(...t[2]); ctx.closePath(); ctx.fill();
+            g.addColorStop(0, col); g.addColorStop(1, col + "88");
+            ctx.globalAlpha = 0.95; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(...t[0]); ctx.lineTo(...t[1]); ctx.lineTo(...t[2]); ctx.closePath(); ctx.fill();
             ctx.globalAlpha = 1; ctx.stroke();
           });
         }
         const v = ctx.createRadialGradient(W / 2, H * 0.3, 80, W / 2, H * 0.5, H * 0.7);   // light through the window
-        v.addColorStop(0, "rgba(255, 240, 200, .35)"); v.addColorStop(1, "rgba(0, 0, 0, .45)");
+        v.addColorStop(0, "rgba(255, 240, 200, .4)"); v.addColorStop(1, "rgba(0, 0, 0, .3)");
         ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = "rgba(10, 10, 10, .78)"; rr(ctx, 70, 520, W - 140, 150, 18); ctx.fill();   // a dark band behind the name
         frame(ctx, "#0a0a0a", "#d4af37", "#d4af37");
       },
-      seat: "#f3e3b5", ink: "#fff4d6", good: "#9cc4ff", evil: "#ff8a8a",
+      seat: "#f3e3b5", seatPill: "rgba(10, 10, 10, .78)", ink: "#fff4d6", good: "#9cc4ff", evil: "#ff8a8a",
       box: "rgba(250, 244, 228, .94)", boxLine: "#d4af37", boxTitle: "#8a6a1a", boxInk: "#2a1a10",
       artBg: ["#fff6dc", "#caa560"], ringIn: "#d4af37",
     },
@@ -129,7 +130,7 @@
       he: "נקי ומודרני", en: "Clean & modern",
       back(ctx) {
         ctx.fillStyle = "#f7f4ee"; ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = "#1c1a22"; ctx.fillRect(0, 0, W, 150);   // a dark top band
+        ctx.fillStyle = "#1c1a22"; ctx.fillRect(0, 0, W, LAYOUT.art.y);   // a dark top half, the picture sits on its edge
         ctx.strokeStyle = "#1c1a22"; ctx.lineWidth = 2; ctx.strokeRect(28, 28, W - 56, H - 56);
       },
       seat: "#f7f4ee", ink: "#1c1a22", good: "#2457c5", evil: "#c0262d",
@@ -247,6 +248,11 @@
     ctx.direction = he ? "rtl" : "ltr";
     ctx.save(); drawBack(ctx, tpl, S); ctx.restore();
     ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    if (o.seatLine && S.seatPill) {   // a dark band behind the seat line on busy backgrounds
+      ctx.font = `600 ${LAYOUT.seat.size}px Rubik, sans-serif`;
+      const w = Math.min(W - 140, ctx.measureText(o.seatLine).width + 44);
+      ctx.fillStyle = S.seatPill; rr(ctx, (W - w) / 2, LAYOUT.seat.y - LAYOUT.seat.size - 4, w, LAYOUT.seat.size + 20, 20); ctx.fill();
+    }
     if (o.seatLine) { ctx.fillStyle = S.seat; fitLine(ctx, o.seatLine, LAYOUT.seat.y, "600 {s}px Rubik, sans-serif", LAYOUT.seat.size, 18, W - 160); }
     drawArt(ctx, art, o.icon, o.type, S);
     ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = S.ink;
