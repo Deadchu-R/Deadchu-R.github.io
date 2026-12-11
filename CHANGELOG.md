@@ -7,6 +7,7 @@ The Action's `Rebuild site [skip ci]` commits are left out.
 Format for new entries: `- **Area:** what changed, for the visitor/owner (hash)`. Areas: Site, Editor, AI, Résumé, Styles, TV, Build, Docs.
 
 ## 2026-12-11
+- **Bootkeh:** five looks for the info card to pick from under the card (old parchment, moonlit night, blood & clock, stained glass, clean & modern); the pick is kept on that device, and a template image becomes its own look.
 - **Bootkeh:** the player's info now comes as a picture, drawn in the browser when they open it (a card template + their seat, character, good/evil and info), with a save / share button. Template goes in assets/bootkeh/card/; with none, a parchment card is drawn. Hebrew names in the offline card link now show correctly.
 - **Bootkeh:** a picture for every character beside the role info a player gets: their private page, the offline card link and the storyteller's card for that player (`assets/bootkeh-art.js`). Pictures go in `assets/bootkeh/roles/<role id>.webp|png|jpg`; build.py lists them in `assets/bootkeh-art-list.js` and makes .webp copies. Roles without a picture show a framed placeholder with their emoji. Frame shape and size are CSS variables (`--bk-art-*` in bootkeh-medieval.css), ready for the final look.
 
