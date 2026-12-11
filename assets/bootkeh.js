@@ -261,7 +261,10 @@
     if (badgeEl) badgeEl.textContent = `${state.lang === "he" ? "מושב" : "Seat"} #${player.seat} · ${player.name}`;
 
     const iconEl = $("#portalRoleIcon");
-    if (iconEl) { if (window.BKArt) iconEl.innerHTML = window.BKArt.html(r, "lg"); else iconEl.textContent = r.icon; }   // the character picture (bootkeh-art.js)
+    if (iconEl) {   // the player's info as a picture drawn now (bootkeh-card.js), else the character picture (bootkeh-art.js)
+      if (window.BKCard) iconEl.innerHTML = window.BKCard.html({ role: r, seat: player.seat, name: player.name, alignment: player.alignment, info: player.firstNightInfo, lang: state.lang });
+      else if (window.BKArt) iconEl.innerHTML = window.BKArt.html(r, "lg"); else iconEl.textContent = r.icon;
+    }
 
     const nameEl = $("#portalRoleName");
     if (nameEl) nameEl.textContent = roleName;
@@ -1855,7 +1858,8 @@
       }
       const he = d.lang !== "en";
       set("portalPlayerBadge", `${he ? "מושב" : "Seat"} #${d.seat} · ${d.name}`);
-      if (window.BKArt) set("portalRoleIcon", window.BKArt.html(d, "lg", d.icon), true); else set("portalRoleIcon", d.icon || "🎭");
+      if (window.BKCard) set("portalRoleIcon", window.BKCard.html({ role: d, seat: d.seat, name: d.name, alignment: d.alignment, info: d.info, lang: he ? "he" : "en" }), true);
+      else if (window.BKArt) set("portalRoleIcon", window.BKArt.html(d, "lg", d.icon), true); else set("portalRoleIcon", d.icon || "🎭");
       set("portalRoleName", he ? (d.name_he || d.name_en) : (d.name_en || d.name_he));
       set("portalCategoryPill", `<span class="bk-dist-pill ${esc(d.type)}">${esc(String(d.type || "").toUpperCase())}</span> <span class="bk-dist-pill ${esc(d.alignment)}">${d.alignment === "evil" ? (he ? "רעים 😈" : "Evil 😈") : (he ? "טובים 🛡️" : "Good 🛡️")}</span>`, true);
       set("portalRoleAbility", he ? (d.ability_he || d.ability_en) : (d.ability_en || d.ability_he));

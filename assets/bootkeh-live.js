@@ -1209,7 +1209,7 @@
         <button type="button" class="bkp-reveal" onclick="window.BKLive.toggleReveal()">${PL.reveal ? T("הסתר את התפקיד שלי", "Hide my role") : T("הצג את התפקיד שלי", "Show my role")}</button>
         ${PL.reveal ? `<div class="bkp-role-body">
           <div class="bkp-seat">${av(((s && s.seats) || []).find(x => x.seat === d.seat) || d, "sm")} ${T("מושב", "Seat")} ${d.seat} · ${esc(d.name)}${alive ? "" : " · " + T("מת", "dead")}</div>
-          ${window.BKArt ? window.BKArt.html(d, "lg", d.icon) : `<div class="bkp-icon">${d.icon || "🎭"}</div>`}
+          ${window.BKCard ? window.BKCard.html({ role: d, seat: d.seat, name: d.name, alignment: d.alignment, info: d.info, lang: isHe ? "he" : "en" }) : window.BKArt ? window.BKArt.html(d, "lg", d.icon) : `<div class="bkp-icon">${d.icon || "🎭"}</div>`}
           <h2>${esc(name)}${d.spent ? ` <span class="bkp-spent">Spent</span>` : ""}</h2>
           <div class="bkp-pills"><span class="${esc(d.type)}">${esc(String(d.type || "").toUpperCase())}</span><span class="${esc(d.alignment)}">${d.alignment === "evil" ? T("רעים", "Evil") : T("טובים", "Good")}</span></div>
           <p class="bkp-ability">${esc(ability)}</p>
