@@ -259,6 +259,7 @@
     if (mine && (evil(by) || sus(by, on) > 0.5)) return tr(`בתור ${roleName(claimOf(by))}, המידע שקיבלתי מצביע על ${nameOf(on)}.`, `As the ${roleName(claimOf(by))}, my info points at ${nameOf(on)}.`);
     if (!said(on)) return tr(`${nameOf(on)} עדיין לא אמר מה התפקיד שלו. מי שמסתיר — חשוד.`, `${nameOf(on)} still hasn't said their role. Hiding it is suspicious.`);
     if (evil(by)) return tr(`הסיפור של ${nameOf(on)} בתור ${roleName(claimOf(on))} לא מסתדר עם מה ששמענו הלילה.`, `${nameOf(on)}'s story as the ${roleName(claimOf(on))} doesn't fit what we heard last night.`);
+    if (!infoRole(B().getRole(claimOf(on))) || !quoteOf(on)) return tr(`${nameOf(on)} טוען שהוא ${roleName(claimOf(on))}, אבל לא נתן שום פרט שאפשר לבדוק.`, `${nameOf(on)} says they're the ${roleName(claimOf(on))}, but gave nothing we can check.`);
     return tr(`רוב השולחן חושד ב־${nameOf(on)}, והמידע של כמה שחקנים מצביע עליו.`, `Most of the table suspects ${nameOf(on)}, and several players' info points at them.`);
   }
   // the nominee's answer: their claim (and info), and a word about the clash or the accuser
@@ -341,6 +342,7 @@
         log("⚔️", tr(`${nameOf(s.seat)} משתמש ביכולת היום על ${nameOf(t)}`, `${nameOf(s.seat)} uses a day ability on ${nameOf(t)}`));
       }
       const tq = D.talkQ = D.talkQ && D.talkQ.day === st.day ? D.talkQ : { day: st.day, lines: dayTalk(st) };
+      while (tq.lines.length && !(seats.find(x => x.seat === tq.lines[0][0]) || {}).alive) tq.lines.shift();   // a player who died since stays quiet
       if (tq.lines.length && chance(0.4)) { const [s, t] = tq.lines.shift(); log("💬", `${nameOf(s)}: ${t}`); }
       if (!tq.lines.length && since("day" + st.day) > beat() * 1.5) { mark.key = ""; AU().skip(); }
     }
@@ -348,8 +350,8 @@
       const nom = st.nom, today = st.today || {}, noms = Object.keys(today.by || {}).length;
       if (nom && nom.open && nom.stage === "defense") {
         const da = pg(keyOf(nom.by)), dd = pg(keyOf(nom.on));
-        if (da && !(da.defense && da.defense.nom === nom.id) && chance(0.4)) { da.defense = { nom: nom.id, text: reasonFor(nom.by, nom.on), at: now() }; changed = true; }
-        if (dd && !(dd.defense && dd.defense.nom === nom.id) && chance(0.4)) { dd.defense = { nom: nom.id, text: defenseOf(nom.on, nom.by), at: now() }; changed = true; }
+        if (da && !(da.defense && da.defense.nom === nom.id) && chance(0.4)) { da.defense = { nom: nom.id, text: reasonFor(nom.by, nom.on), at: now() }; log("🗣️", `${nameOf(nom.by)}: ${da.defense.text}`); changed = true; }
+        if (dd && !(dd.defense && dd.defense.nom === nom.id) && chance(0.4)) { dd.defense = { nom: nom.id, text: defenseOf(nom.on, nom.by), at: now() }; log("🛡️", `${nameOf(nom.on)}: ${dd.defense.text}`); changed = true; }
         if (since("def" + nom.id) > beat()) { mark.key = ""; AU().skip(); }
       } else if (nom && nom.open && nom.stage === "vote") {
         for (const s of seats) {
