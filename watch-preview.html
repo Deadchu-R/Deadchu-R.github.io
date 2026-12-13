@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    /* Phones: always use the phone layout, even when the browser reports a wide screen ("Desktop site" mode, or a
+       phone that zooms out). A touch screen no wider than a tablet gets html.bk-phone; if the page is laid out wider
+       than the screen, it is zoomed back up to screen size. The phone styles are copied to html.bk-phone by
+       assets/bootkeh-live.js (phoneStyles). */
+    (function () {
+      var d = document.documentElement, coarse = window.matchMedia && matchMedia("(pointer: coarse)").matches,
+          sw = Math.min(screen.width || 9999, screen.height || 9999);
+      if (!(coarse && sw <= 820) && !/Android.+Mobile|iPhone|iPod/i.test(navigator.userAgent)) return;
+      d.classList.add("bk-phone");
+      function fit() {
+        var r = window.innerWidth / (screen.width || window.innerWidth), z = r > 1.2 ? r : 1;
+        d.style.zoom = z > 1 ? z.toFixed(3) : "";
+        // the visible screen height in page pixels — use var(--bk-vh) instead of vh (vh would be zoomed as well)
+        d.style.setProperty("--bk-vh", (window.innerHeight / z).toFixed(1) + "px");
+      }
+      fit(); addEventListener("resize", fit); addEventListener("orientationchange", function () { setTimeout(fit, 300); });
+    })();
+  </script>
+  <title>Bootkeh — מחולל משחקי דם על מגדל השעון | roeetal.com</title>
+  <meta name="description" content="מחולל משחקים ועוזר מספר סיפורים למשחק 'דם על מגדל השעון' (Blood on the Clocktower) — דפי תפקידים, מעגל ישיבה, שיתוף שחקנים בווצאפ וטיימר אוטומטי">
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Cinzel+Decorative:wght@700;900&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=Rubik:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="assets/bootkeh.css?v=9c3fa812">
+  <link rel="stylesheet" href="assets/bootkeh-medieval.css?v=e905c000">
+  <link rel="stylesheet" href="assets/bootkeh-live.css?v=0976597f">
+  <link rel="stylesheet" href="assets/bootkeh-storyteller.css?v=fb246a7b">
+  <link rel="stylesheet" href="assets/bootkeh-grimoire.css?v=7141059d">
+  <link rel="stylesheet" href="assets/bootkeh-simple.css?v=3ea32b72">
+</head>
+<body class="bootkeh-body">
+
+  <!-- Top Bar Header -->
+  <header class="bootkeh-topbar bootkeh-print-hide">
+    <div class="bootkeh-brand">
+      <a href="index.html" class="bootkeh-back-link">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        <span>roeetal.com</span>
+      </a>
+      <div class="bootkeh-logo-wrap">
+        <span class="bootkeh-logo-icon">🕰️</span>
+        <span class="bootkeh-title">Bootkeh</span>
+        <span class="bk-ver" id="bkVersion" data-v="75e8e2"></span>
+      </div>
+    </div>
+
+    <div class="bootkeh-topbar-actions">
+      <button type="button" class="bk-btn sm" onclick="window.Bootkeh.openSavedPlayersModal()">
+        <span>שחקנים שמורים</span>
+      </button>
+      <button type="button" class="bk-btn sm" onclick="window.Bootkeh.openSettings()" aria-label="הגדרות" title="הגדרות">
+        <span>⚙ הגדרות</span>
+      </button>
+      <button type="button" class="bk-btn sm" onclick="window.Bootkeh.toggleLanguage()" id="langToggleBtn">
+        <span>English</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="bootkeh-nav-tabs bootkeh-print-hide">
+    <button type="button" class="bootkeh-tab-btn active" data-tab="setup" onclick="window.Bootkeh.setTab('setup')">
+      <span class="bk-tab-ic" aria-hidden="true">✦</span><span>הכנת משחק</span>
+    </button>
+    <button type="button" class="bootkeh-tab-btn" data-tab="board" onclick="window.Bootkeh.setTab('board')">
+      <span class="bk-tab-ic" aria-hidden="true">◯</span><span>מעגל הישיבה</span>
+    </button>
+    <button type="button" class="bootkeh-tab-btn" data-tab="sheet" onclick="window.Bootkeh.setTab('sheet')">
+      <span class="bk-tab-ic" aria-hidden="true">❡</span><span>דף תפקידים</span>
+    </button>
+    <button type="button" class="bootkeh-tab-btn" data-tab="cards" onclick="window.Bootkeh.setTab('cards')">
+      <span class="bk-tab-ic" aria-hidden="true">✉</span><span>שליחה לשחקנים</span>
+    </button>
+  </nav>
+
+  <!-- Main Content Stage -->
+  <main class="bootkeh-main">
+
+    <!-- ================= VIEW 1: GAME SETUP ================= -->
+    <section id="view-setup" class="bootkeh-view active">
+      <div class="bk-card">
+        <div class="bk-card-header">
+          <div class="bk-card-title">
+            <span>משחק חדש</span>
+          </div>
+          <button type="button" class="bk-btn pri" onclick="window.Bootkeh.generateGame()">
+            <span>חלק תפקידים</span>
+          </button>
+        </div>
+        <!-- how the game runs: live (player pages) or storyteller only (renderPicker in bootkeh-storyteller.js) -->
+        <div id="bkRunMode" class="bk-form-group bk-run-mode"></div>
+        <!-- quick setup: a picture of the roles sheet + the players' names (quickSetup in bootkeh.js) -->
+        <div id="bkQuick" class="bk-quick"></div>
+
+        <div class="bk-grid-2">
+          <div>
+            <div class="bk-form-group">
+              <label class="bk-label">מספר שחקנים</label>
+              <div class="bk-player-count-wrap">
+                <input type="range" id="playerCountSlider" class="bk-range-slider" min="5" max="15" value="8">
+                <span id="playerCountBadge" class="bk-player-count-badge">8</span>
+              </div>
+              <div id="distributionPills" class="bk-dist-pills"></div>
+            </div>
+          </div>
+          <div>
+            <div class="bk-form-group">
+              <label class="bk-label">מספר הסיפורים</label>
+              <div id="bkStoryteller"></div>
+              <input type="text" id="storytellerInput" class="bk-input" value="רועי / Sit" placeholder="שם מספר הסיפורים" oninput="window.Bootkeh.typeStoryteller(this.value)">
+            </div>
+            <!-- saved custom games (renderPresets in bootkeh.js) -->
+            <div id="bkPresets" class="bk-form-group"></div>
+          </div>
+        </div>
+
+        <!-- Collapsible panels ("shutters"): the title and a one-line summary stay visible when closed (bkPanels in bootkeh.js) -->
+        <details class="bk-panel" id="bkPanelRoles" open>
+          <summary><span class="bk-panel-ic" aria-hidden="true">🎭</span><span class="bk-panel-t"><b>תפקידים</b><small id="bkPanelRolesSum"></small></span><span class="bk-panel-chev" aria-hidden="true"></span></summary>
+          <div class="bk-panel-body">
+            <div class="bk-form-group">
+              <label class="bk-label">סט תפקידים</label>
+              <select id="scriptSelect" class="bk-select">
+                <option value="crimson_guard">שובו של משמר הארגמן</option>
+                <option value="trouble_brewing">הצרות מתבשלות (הקלאסי)</option>
+                <option value="sects_and_violets">כתות וסיגליות</option>
+                <option value="custom">מותאם אישית</option>
+              </select>
+              <button type="button" class="bk-btn bk-pick-roles-btn" onclick="window.Bootkeh.openRolePicker()">✎ <span>בחירת התפקידים בעצמך</span></button>
+              <!-- my sets: save the set you built, import a set from a picture of a script sheet or from its JSON (assets/bootkeh-sets.js) -->
+              <div class="bk-set-tools">
+                <button type="button" class="bk-btn sm" onclick="window.BKSets.saveCurrent()">💾 <span>שמור כסט</span></button>
+                <button type="button" class="bk-btn sm" onclick="window.BKSets.pickImage()">📷 <span>סט מתמונה</span></button>
+                <button type="button" class="bk-btn sm" onclick="window.BKSets.pasteJSON()">{ } <span>סט מ־JSON</span></button>
+                <button type="button" class="bk-btn sm" id="bkSetDel" hidden onclick="window.BKSets.deleteCurrent()">🗑 <span>מחק סט</span></button>
+              </div>
+              <div id="bkSetStatus" class="bk-hint"></div>
+            </div>
+            <div class="bk-roles-box" id="bkRolesBox">
+              <div class="bk-label" style="margin:14px 0 6px;">בחירה ידנית <span id="bkPickedCount" class="bk-picked-count"></span></div>
+          <div style="padding-top:14px;">
+            <div class="bk-role-search-wrap">
+              <input type="text" id="roleSearchInput" class="bk-input" placeholder="חיפוש תפקיד או יכולת (למשל: מורעל, Poisoner)" oninput="window.Bootkeh.onRoleSearch(this.value)" style="flex:1;">
+              <button type="button" class="bk-btn sm pri" onclick="window.Bootkeh.randomizeRoles()">תפקידים אקראיים</button>
+              <button type="button" class="bk-btn sm" onclick="window.Bootkeh.selectAllRoles()">בחר הכל</button>
+              <button type="button" class="bk-btn sm" onclick="window.Bootkeh.deselectAllRoles()">נקה</button>
+              <button type="button" class="bk-btn sm" id="bkCustomBtn" onclick="window.BKCustom && window.BKCustom.openManager()">✨ דמויות משלך</button>
+            </div>
+            <div class="bk-role-filter-chips">
+              <button type="button" class="bk-role-filter-chip active" id="chip-filter-all" onclick="window.Bootkeh.setRoleFilterCat('all')">הכל</button>
+              <button type="button" class="bk-role-filter-chip" id="chip-filter-townsfolk" onclick="window.Bootkeh.setRoleFilterCat('townsfolk')">תושבים</button>
+              <button type="button" class="bk-role-filter-chip" id="chip-filter-outsider" onclick="window.Bootkeh.setRoleFilterCat('outsider')">אאוטסיידרים</button>
+              <button type="button" class="bk-role-filter-chip" id="chip-filter-minion" onclick="window.Bootkeh.setRoleFilterCat('minion')">משרתים</button>
+              <button type="button" class="bk-role-filter-chip" id="chip-filter-demon" onclick="window.Bootkeh.setRoleFilterCat('demon')">שדים</button>
+              <button type="button" class="bk-role-filter-chip" id="chip-filter-traveller" onclick="window.Bootkeh.setRoleFilterCat('traveller')">נוסעים</button>
+              <button type="button" class="bk-role-filter-chip" id="chip-filter-fabled" onclick="window.Bootkeh.setRoleFilterCat('fabled')">אגדיים</button>
+            </div>
+            <div class="bk-roles-split">
+              <div id="customRolesMatrix"></div>
+              <!-- the roles picked so far, as a separate column (a sticky tray on phones); tap one to remove it -->
+              <aside id="bkPicked" class="bk-picked" aria-live="polite"></aside>
+            </div>
+          </div>
+            </div>
+          </div>
+        </details>
+
+        <details class="bk-panel" id="bkPanelTheme">
+          <summary><span class="bk-panel-ic" aria-hidden="true">🏰</span><span class="bk-panel-t"><b>עולם המשחק</b><small id="bkPanelThemeSum"></small></span><span class="bk-panel-chev" aria-hidden="true"></span></summary>
+          <div class="bk-panel-body">
+            <div class="bk-form-group">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <label class="bk-label" style="margin:0;">עולם המשחק</label>
+                <button type="button" class="bk-btn sm pri" onclick="window.Bootkeh.generateRandomTheme()">
+                  <span>עולם אקראי</span>
+                </button>
+              </div>
+              <input type="text" id="customThemeInput" class="bk-input" placeholder="או כתוב עולם משלך, למשל: ספינת פיראטים, 1690" oninput="window.Bootkeh.setCustomTheme(this.value)" style="margin-bottom:10px;">
+              <!-- Theme generator: history / movies / RPG (assets/bootkeh-themes.js) -->
+              <div id="bkThemeGen" class="bk-themegen" style="margin:10px 0 12px;"></div>
+              <div id="themeGrid" class="bk-theme-grid"></div>
+            </div>
+          </div>
+        </details>
+
+        <!-- Players: a shutter like Roles / Game world. Names only — players get their role through the group link / QR code -->
+        <details class="bk-panel" id="bkPanelPlayers">
+          <summary><span class="bk-panel-ic" aria-hidden="true">👥</span><span class="bk-panel-t"><b>שחקנים</b><small id="bkPanelPlayersSum"></small></span><span class="bk-panel-chev" aria-hidden="true"></span></summary>
+          <div class="bk-panel-body">
+            <div id="rosterCountSummary" class="bk-hint" style="margin-bottom:10px;"><b id="rosterCountVal" style="color:var(--bk-gold-light);">8</b> מושבים.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+              <button type="button" class="bk-btn sm" onclick="window.Bootkeh.autoFillRosterFromSaved()"><span>מלא מהרשימה השמורה</span></button>
+              <button type="button" class="bk-btn sm" onclick="window.Bootkeh.clearRoster()"><span>נקה שמות</span></button>
+              <button type="button" class="bk-btn sm" onclick="window.Bootkeh.openSavedPlayersModal()"><span>רשימת שחקנים</span></button>
+            </div>
+            <!-- Dynamic Roster Inputs Generated According to Slider (5 to 15) -->
+            <div id="playerRosterInputs" class="bk-roster-grid"></div>
+          </div>
+        </details>
+
+        <div style="margin-top:26px;display:flex;justify-content:center;">
+          <button type="button" class="bk-btn pri" style="padding:14px 34px;font-size:16px;font-weight:800;letter-spacing:0.5px;" onclick="window.Bootkeh.generateGame()">
+            <span>חלק תפקידים והושב</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW 2: SEATING & GRIMOIRE ================= -->
+    <section id="view-board" class="bootkeh-view">
+      <div id="bkLivePanel"></div>
+      <!-- Game Phase Tracker & Timer Bar -->
+      <div class="bootkeh-phase-bar">
+        <div>
+          <div id="phaseTitle" style="font-family:var(--bk-font-serif);font-size:18px;font-weight:700;color:#fff;">
+            יום 1 · דיון
+          </div>
+          <div style="font-size:12px;color:var(--bk-text-muted);">
+            טיימר לשלבי היום
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:16px;">
+          <div id="timerDisplay" class="bootkeh-timer-display">05:00</div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="bk-btn sm pri" onclick="window.Bootkeh.startTimer()" aria-label="הפעל">▶</button>
+            <button type="button" class="bk-btn sm" onclick="window.Bootkeh.pauseTimer()" aria-label="השהה">❚❚</button>
+            <button type="button" class="bk-btn sm" onclick="window.Bootkeh.resetTimer()" aria-label="איפוס">↺</button>
+            <button type="button" class="bk-btn sm" onclick="window.Bootkeh.addMinute()">+1′</button>
+          </div>
+          <button type="button" class="bk-btn sm gold" onclick="window.Bootkeh.advancePhase()">השלב הבא</button>
+        </div>
+      </div>
+
+      <!-- Seating Circle Grimoire Stage -->
+      <div class="bk-card" style="display:flex;flex-direction:column;align-items:center;padding:30px 20px;">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;width:100%;margin-bottom:16px;">
+          <button type="button" id="toggleViewBtn" class="bk-btn sm" onclick="window.Bootkeh.toggleStorytellerView()">
+            עין מספר הסיפורים (הצג תפקידים)
+          </button>
+          <button type="button" class="bk-btn sm" onclick="window.Bootkeh.redeal()">חלק מחדש</button>
+          <button type="button" id="moveSeatsBtn" class="bk-btn sm" aria-pressed="false" onclick="window.Bootkeh.toggleMoveSeats()">🔀 הזז שחקנים</button>
+          <div class="bk-legend">
+            <span><i class="good"></i>טובים</span>
+            <span><i class="evil"></i>רעים</span>
+            <span>לחיצה על כס: חי / מת</span>
+          </div>
+        </div>
+
+        <div id="seatingCircle" class="bootkeh-circle-container"></div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW 3: CHARACTER SCRIPT SHEET ================= -->
+    <section id="view-sheet" class="bootkeh-view">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;" class="bootkeh-print-hide">
+        <div>
+          <h2 class="bk-dup-title" style="font-family:var(--bk-font-serif);font-size:20px;color:#fff;">דף תפקידים</h2>
+          <p style="font-size:12.5px;color:var(--bk-text-muted);">דף תפקידים מעוצב להדפסה, חלוקה לשחקנים ושמירה ב-PDF בדיוק כמו בגרסה הרשמית של המשחק</p>
+        </div>
+        <button type="button" class="bk-btn pri" onclick="window.Bootkeh.printSheet()">
+          <span>הדפסה / PDF</span>
+        </button>
+      </div>
+
+      <!-- Character Sheet Paper Preview Container -->
+      <!-- how to show the sheet: a scrolling list, or the whole page like the printed sheet -->
+      <div class="bk-seg bk-sheet-mode bootkeh-print-hide" role="group" aria-label="תצוגה">
+        <button type="button" data-mode="list" onclick="window.BKSheet.setMode('list')">רשימה נגללת</button>
+        <button type="button" data-mode="page" onclick="window.BKSheet.setMode('page')">דף מלא</button>
+        <button type="button" data-mode="tv" onclick="window.BKSheet.setMode('tv')">16:9</button>
+      </div>
+      <div class="bk-row bk-tv-row bootkeh-print-hide"><button type="button" class="bk-btn" onclick="window.BKSheet.tvDialog()">📺 קישור לטלוויזיה</button></div>
+      <div id="characterSheetWrap"></div>
+    </section>
+
+    <!-- ================= VIEW 4: PLAYER CARDS & WHATSAPP ================= -->
+    <section id="view-cards" class="bootkeh-view">
+      <!-- WhatsApp Dispatch Center Banner -->
+      <div id="bkLiveBox"></div>
+      <div class="bk-dispatch-banner">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <h2 style="font-family:var(--bk-font-serif);font-size:20px;font-weight:800;color:#fff;margin:0;">
+                שליחת התפקידים
+              </h2>
+            </div>
+            <p style="font-size:12.5px;color:var(--bk-text-muted);margin-top:4px;">
+              כל שחקן מקבל ב־WhatsApp את התפקיד שלו, ההסבר והמידע ללילה הראשון.
+            </p>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div id="dispatchStatusPill" class="bk-dist-pill townsfolk" style="font-size:13px;padding:6px 14px;">
+              נשלחו <b id="dispatchedCount">0</b> מתוך <b id="dispatchTotalCount">8</b>
+            </div>
+          </div>
+        </div>
+        <div class="bk-progress-bar-wrap">
+          <div id="dispatchProgressBar" class="bk-progress-bar-fill" style="width:0%;"></div>
+        </div>
+      </div>
+
+      <div id="playerCardsGrid" class="bootkeh-cards-grid"></div>
+    </section>
+
+  </main>
+
+  <!-- ================= MODALS ================= -->
+
+  <!-- Saved Players Directory Modal -->
+  <div id="savedPlayersModal" class="bootkeh-modal-backdrop">
+    <div class="bootkeh-modal">
+      <div class="bootkeh-modal-header">
+        <button type="button" class="bk-back" onclick="window.Bootkeh.closeSavedPlayersModal()"><span aria-hidden="true">›</span> חזרה</button>
+        <div style="font-weight:700;font-size:16px;color:#fff;flex:1;">השחקנים השמורים</div>
+        <button type="button" class="bootkeh-modal-close" onclick="window.Bootkeh.closeSavedPlayersModal()" aria-label="סגור">✕</button>
+      </div>
+      <div class="bootkeh-modal-body">
+        <p style="font-size:12.5px;color:var(--bk-text-muted);margin-bottom:14px;">
+          החברים שמשחקים איתך, כדי להושיב אותם מהר בכל משחק.
+        </p>
+
+        <!-- Add Player Form -->
+        <div style="display:flex;gap:8px;margin-bottom:16px;">
+          <input type="text" id="newPlayerName" class="bk-input" placeholder="שם שחקן (למשל: דני)" style="flex:1;">
+          <button type="button" class="bk-btn pri sm" onclick="window.Bootkeh.addSavedPlayer()">＋ הוסף</button>
+        </div>
+
+        <div id="savedPlayersList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= PERSONAL PLAYER SECRET PORTAL (כשפותחים דרך הוואצאפ) ================= -->
+  <div id="playerPortalView" style="display:none;" class="bootkeh-portal-root">
+    <div id="playerPortalCard" class="bootkeh-portal-card">
+      <!-- Privacy Curtain Overlay -->
+      <div id="portalCurtain" class="bootkeh-curtain-overlay" onclick="window.Bootkeh.toggleCurtain()">
+        <span style="font-size:54px;margin-bottom:12px;">🚪</span>
+        <h3 style="font-family:var(--bk-font-serif);color:#fff;font-size:22px;margin-bottom:6px;">מסך פרטיות נעול</h3>
+        <p style="font-size:13px;color:var(--bk-text-muted);max-width:280px;line-height:1.4;">
+          הקש על המסך כדי לחשוף את כרטיס הדמות הסודי שלך. הקש שוב כדי להסתיר אותו משכניך לשולחן!
+        </p>
+        <button type="button" class="bk-btn pri sm" style="margin-top:14px;">👁️ הצג את הכרטיס שלי</button>
+      </div>
+
+      <div class="bootkeh-portal-header">
+        <div id="portalPlayerBadge" style="font-size:12px;font-weight:800;color:var(--bk-gold-light);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;"></div>
+        <div id="portalRoleIcon" class="bootkeh-portal-icon"></div>
+        <div id="portalRoleName" class="bootkeh-portal-name"></div>
+        <div id="portalCategoryPill" style="margin-top:8px;"></div>
+      </div>
+      <div class="bootkeh-portal-body">
+        <div style="font-size:14px;line-height:1.5;color:#e2e8f0;margin-bottom:16px;">
+          <b style="color:var(--bk-gold);display:block;margin-bottom:4px;font-size:13px;">📜 יכולת הדמות שלך:</b>
+          <span id="portalRoleAbility"></span>
+        </div>
+        <div class="bootkeh-secret-info-box">
+          <div class="bootkeh-secret-info-title">🌙 מידע התחלתי ללילה הראשון:</div>
+          <div id="portalFirstNight"></div>
+        </div>
+
+        <div id="portalExpiry" style="margin-top:12px;font-size:12px;opacity:.8;"></div>
+        <div style="display:flex;gap:8px;margin-top:20px;">
+          <button type="button" class="bk-btn sm" style="flex:1;" onclick="window.Bootkeh.toggleCurtain()">
+            <span>🙈 הסתר מסך</span>
+          </button>
+          <a href="Bootkeh.html" class="bk-btn sm" style="text-decoration:none;">
+            <span>🏰 כניסת מספר סיפורים</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="assets/bootkeh-data.js?v=3f4114aa"></script>
+  <script src="assets/bootkeh-roles-extra.js?v=d95ab2d1"></script>
+  <script src="assets/bootkeh-art-list.js?v=703da741"></script>
+  <script src="assets/bootkeh-art.js?v=43d7aeae"></script>
+  <script src="assets/bootkeh-card.js?v=1bcb4e50"></script>
+  <script src="assets/bootkeh-themes.js?v=5f42b766"></script>
+  <script src="assets/bootkeh-cloud.js?v=988d71eb"></script>
+<script src="watch-preview.js"></script>
+  <script src="assets/bootkeh-i18n.js?v=cb3e046f"></script>
+  <script src="assets/bootkeh-sets.js?v=3b42eef8"></script>
+  <script src="assets/bootkeh-rules.js?v=58f3db61"></script>
+  <script src="assets/bootkeh-custom.js?v=a96fcaad"></script>
+  <script src="assets/bootkeh-live.js?v=e3777f24"></script>
+  <script src="assets/bootkeh-storyteller.js?v=b50dd26d"></script>
+  <script src="assets/bootkeh-auto.js?v=0b976a5f"></script>
+  <script src="assets/bootkeh-sim.js?v=e0e624af"></script>
+  <script src="assets/bootkeh-batch.js?v=4bf851f4"></script>
+  <script src="assets/bootkeh-bots.js?v=f0ea4eaa"></script>
+  <script src="assets/bootkeh-talk.js?v=9a53f968"></script>
+  <script src="assets/bootkeh-simple.js?v=50f91def"></script>
+  <script src="assets/bootkeh-watch.js?v=1f4418e1"></script>
+  <script src="assets/bootkeh.js?v=f6a59d5d"></script>
+  <script src="assets/bootkeh-grimoire.js?v=8b327014"></script>
+</body>
+</html>
