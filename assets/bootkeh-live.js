@@ -152,6 +152,7 @@
 
   // Start listening to the live game made on this device (called when the Game tab is shown).
   async function attach() {
+    if (/[?&]watch(=|&|$)/.test(location.search)) return;   // a spectator tab (assets/bootkeh-watch.js) never runs the storyteller side, even on the storyteller's own device
     const g = B() && B().liveGame && B().liveGame();
     if (!g) { ST.gid = null; render(); return; }
     if (ST.gid === g.gameId) { render(); return; }

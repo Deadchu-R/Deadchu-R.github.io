@@ -328,12 +328,12 @@
     if (document.getElementById("bkWatchCss")) return;
     const css = `
 #bkPlayerApp.bkw { max-width: 1120px; }
-body.bkw-mode .bk-side-arrow { display: none !important; }
+body.bkw-mode .bk-side-arrow, body.bkw-mode #bkStToast { display: none !important; }
 .bkw-grid { display: grid; gap: 0 18px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .bkw-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
 .bkw-col { min-width: 0; display: grid; gap: 0; }
 .bkw-col > * { min-width: 0; }
-.bkw-sw { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; margin: 10px 0; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(212, 175, 55, .35); background: rgba(0, 0, 0, .28); color: #f3e7cb; text-align: start; font: inherit; cursor: pointer; }
+.bkw-sw { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; margin: 10px 0; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(212, 175, 55, .35); background: rgba(12, 8, 14, .88); color: #f3e7cb; text-align: start; font: inherit; cursor: pointer; }
 .bkw-sw.off { cursor: default; border-color: rgba(255, 255, 255, .12); }
 .bkw-sw > span { font-size: 22px; } .bkw-sw > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .bkw-sw b { font-size: 15px; } .bkw-sw small { color: #d8c9a6; font-size: 12.5px; overflow-wrap: anywhere; }

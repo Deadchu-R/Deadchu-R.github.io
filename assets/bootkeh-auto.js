@@ -28,7 +28,7 @@
   // save the switch (null = off)
   function setFlag(f) { try { if (f) localStorage.setItem("bk_auto", JSON.stringify(f)); else localStorage.removeItem("bk_auto"); } catch (e) {} }
   // is the computer running the live game that is open on this device?
-  function owns() { const f = flag(), g = B() && B().liveGame && B().liveGame(); return !!(f && f.on && g && f.gid === g.gameId); }
+  function owns() { if (/[?&]watch(=|&|$)/.test(location.search)) return false; const f = flag(), g = B() && B().liveGame && B().liveGame(); return !!(f && f.on && g && f.gid === g.gameId); }
 
   // ---- the computer's own memory of the game (survives a refresh of this page) ----
   let A = null;
