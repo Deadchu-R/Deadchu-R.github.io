@@ -1294,5 +1294,5 @@
 
   window.BKAuto = { start, stop, pause, skip, startNow: () => { const a = S(); if (a) { a.lobbyAt = 1; save(); } }, owns, html, draw, setTime, finish, tick, dayKill, looksDemon, _S: S,
     // for the simulation's board: who is drunk / poisoned right now (the engine's own view)
-    peek: () => { const g = G(), st = X() && X().ST.game; if (!g || !st) return { sick: [] }; const T = st.phase === "night" ? TN(st.day) : TD(st.day); return { sick: sickSeats(g, T), T, mm: g.mm || null, twin: g.twin || null }; } };
+    peek: () => { const g = G(), st = X() && X().ST.game; if (!g || !st) return { sick: [] }; const T = st.phase === "night" ? TN(st.day) : TD(st.day); return { sick: sickSeats(g, T), T, mm: g.mm || null, twin: g.twin || null, gob: g.gob || null }; } };
 })();

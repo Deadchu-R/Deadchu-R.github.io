@@ -153,13 +153,16 @@
   const vortoxOn = () => (B()._state.players || []).some(p => p.role && p.role.id === "vortox" && ((D.state.seats || []).find(s => s.seat === p.seat) || {}).alive !== false);
   // could the script hold a Vortox (good players know the script, so they push for an execution every day)?
   const vortoxScript = () => (B()._state.poolIds || []).includes("vortox");
+  // does this role get information (a townsfolk whose ability makes it learn something)? custom townsfolk count as info roles
+  const INFO_RE = /מגלה|תגלה|לומד|בידיעה|יודע|לשמוע|מקבל את הצד|שאל את/;
+  const infoRole = r => !!r && r.type === "townsfolk" && (!r.ability_he || INFO_RE.test(r.ability_he));
   // how clearly a good bot sees: info roles clearer each day; drunk, poisoned or fooled by the Vortox = misled (below 0)
   function clarity(me) {
     const p = truth(me); if (!p) return 0;
     const pk = (AU().peek && AU().peek()) || { sick: [] }, day = (D.state.day || 1), type = (p.role || {}).type;
-    let c = Math.min(0.3, (type === "townsfolk" ? 0.06 : 0.02) + 0.05 * day);
+    let c = infoRole(p.role) ? Math.min(0.33, 0.08 + 0.055 * day) : Math.min(0.12, 0.02 + 0.02 * day);   // info roles see clearly; the rest only work things out from what happens
     if (p.isDrunk || (pk.sick || []).includes(me) || p.thinks) c = -0.6 * c;
-    else if (type === "townsfolk" && vortoxOn()) c = -0.2 * c;   // under the Vortox the town soon learns to doubt its info
+    else if (type === "townsfolk" && vortoxOn()) c = day >= 2 ? 0.5 * c : -0.2 * c;   // under the Vortox the town soon sees its info contradict and reads it backwards
     return c;
   }
   // how much a bot suspects a seat, 0 to 1 (good: the truth seen through its clarity; the Recluse looks evil, the Spy looks good)
@@ -170,13 +173,112 @@
     const bluff = evil(x) ? 0.05 : 0;   // evil players bluff a safe role, so they look a little better than they are
     return Math.max(0, Math.min(1, 0.25 + 0.3 * town + 0.2 * noise(me, x) + clarity(me) * bad - bluff));
   }
-  // an evil bot's wish to see a good player die: info roles first (they hurt evil most)
-  const want = (me, x) => evil(x) ? 0 : 0.4 + 0.4 * noise(me, x) + (((truth(x) || {}).role || {}).type === "townsfolk" ? 0.2 : 0);
+  // could a good player's info be false this game (the script holds a Vortox, poisoner, Drunk or the like)?
+  const MISINFO = ["vortox", "no_dashii", "poisoner", "drunk", "widow", "pukka", "vigormortis", "sweetheart", "lunatic", "marionette", "philosopher"];
+  const misScript = () => (B()._state.poolIds || []).filter(id => MISINFO.includes(id)).length;
+  // what the whole table thinks of a seat after the talk: each good player's info adds up as evidence (two clues that agree say more
+  // than one), and claims get checked against each other, so false info (a drunk or poisoned player) and evil lies count for less each day
+  function talk(x) {
+    const day = D.state.day || 1, ck = day + D.state.phase, c = D.talkC = D.talkC && D.talkC.k === ck ? D.talkC : { k: ck };
+    if (c[x] != null) return c[x];
+    const id = (truth(x) || {}).role ? truth(x).role.id : "", bad = evil(x) ? (id === "spy" ? 0.4 : 1) : (id === "recluse" ? 0.5 : -0.5);
+    const town = 0.75 * noise("town", x) + 0.25 * noise("town" + day, x);
+    let ev = 0, lie = 0; const trust = Math.max(0.1, 1 - 0.25 * misScript());   // where few things can lie, the town believes a claim, so an evil bluff lands harder
+    for (const s of (D.state.seats || [])) {
+      if (s.seat === x) continue;
+      if (evil(s.seat)) { lie += (evil(x) ? -0.42 : 0.2) * trust * Math.max(0.3, 1 - 0.2 * (day - 1)); continue; }   // evil claims a working info role and frames
+      const cl = clarity(s.seat); ev += (cl < 0 ? Math.max(0.25, 1 - 0.25 * day) : 1) * cl * bad;
+    }
+    const clash = clashOf(x) ? (evil(x) ? 0.18 : 0.06) : 0;   // two players claim the same role: the town checks both, and the liar's story falls apart sooner
+    return (c[x] = Math.max(0, Math.min(1, 0.35 + 0.3 * town + TALK_K * ev + lie + clash)));
+  }
+  const TALK_K = 0.5;
+  // a good bot's view after cross-checking its own info against what the others claim: the more the script can lie, and the longer
+  // the game, the more it trusts the table over its own info (one lying source gets outvoted)
+  function view(me, x) {
+    if (evil(me) || me === x) return sus(me, x);
+    const w = Math.min(0.6, 0.2 + 0.06 * (D.state.day || 1) + 0.04 * Math.min(3, misScript()));
+    return (1 - w) * sus(me, x) + w * talk(x);
+  }
+  // an evil bot's wish to see a good player die: info roles whose info works first (they hurt evil most)
+  const GUARDS = ["monk", "tea_lady", "innkeeper", "exorcist", "pacifist", "professor", "grandmother", "sailor", "fool", "courtier"];
+  const want = (me, x) => evil(x) ? 0 : 0.3 + 0.3 * noise(me, x) + (((truth(x) || {}).role || {}).type === "townsfolk" ? 0.2 : 0) + 1.5 * Math.max(0, clarity(x))   // whoever's info is working hurts evil most
+    + (GUARDS.includes(((truth(x) || {}).role || {}).id) ? 0.35 : 0);   // and whoever keeps others alive or undoes evil's work (the town soon works out who that is)
   // the seat a bot would most like to nominate today (null = nobody worth it)
   function pickNom(me, pool) {
     let best = null, top = -1;
-    for (const x of pool) { if (x === me) continue; const v = evil(me) ? want(me, x) : sus(me, x); if (v > top) { top = v; best = x; } }
+    const gone = x => ((D.state.seats || []).find(s => s.seat === x) || {}).alive === false;
+    for (const x of pool) {
+      if (x === me) continue;
+      const v = gone(x) ? (evil(me) ? 0 : view(me, x) - 0.05) : (evil(me) ? want(me, x) : view(me, x));   // a dead suspect only when a Zombuul may be faking it
+      if (v > top) { top = v; best = x; }
+    }
     return best == null ? null : { on: best, v: top };
+  }
+  // ---- the day's talk (rules-based): role claims, shared info, contradictions, and accusations with a reason ----
+  const roleName = id => { const r = id && B().getRole(id); return r ? (he() ? r.name_he : r.name_en) : "?"; };
+  // the role a player says they are: good players their own (as they see it), evil players a bluff (the Demon gets roles not in play; a Minion guesses and may clash)
+  function claimOf(seat) {
+    const c = D.claims = D.claims || {};
+    if (c[seat]) return c[seat];
+    if (!evil(seat)) return (c[seat] = shownId(seat));
+    const inPlay = new Set((B()._state.players || []).flatMap(p => [p.role && p.role.id, shownId(p.seat)]));
+    const used = new Set(Object.values(c)), tf = (B()._state.poolIds || []).filter(id => (B().getRole(id) || {}).type === "townsfolk");
+    const knows = ((truth(seat) || {}).role || {}).type === "demon" || noise("knows", seat) < 0.5;
+    const pool = (knows ? tf.filter(id => !inPlay.has(id)) : tf).filter(id => !used.has(id));
+    return (c[seat] = rnd(pool.length ? pool : tf));
+  }
+  // has the player said their role out loud yet?
+  const said = seat => !!(D.said || {})[seat];
+  // another player who claims the same role (one of the two is lying), or null
+  function clashOf(seat) {
+    if (!said(seat)) return null;
+    const c = claimOf(seat); return (D.state.seats || []).map(s => s.seat).find(x => x !== seat && said(x) && claimOf(x) === c) || null;
+  }
+  // a player's latest info, in a few words, to quote
+  function quoteOf(seat) {
+    const d = pg(keyOf(seat)), t = d && d.info ? String(d.info).replace(/\s+/g, " ").trim() : "";
+    return t ? "«" + (t.length > 90 ? t.slice(0, 88) + "…" : t) + "»" : "";
+  }
+  // what a player says when they claim their role: good players share their info, evil players make up info that frames someone
+  function claimLine(seat) {
+    const id = claimOf(seat), r = B().getRole(id), info = infoRole(r);
+    if (!evil(seat)) {
+      const q = info ? quoteOf(seat) : "";
+      return q ? tr(`אני ${roleName(id)}. קיבלתי: ${q}`, `I'm the ${roleName(id)}. I got: ${q}`) : tr(`אני ${roleName(id)}. אין לי מידע לשתף, אבל אני מקשיב.`, `I'm the ${roleName(id)}. Nothing to share yet, but I'm listening.`);
+    }
+    const living = (D.state.seats || []).filter(s => s.alive && s.seat !== seat).map(s => s.seat), t = pickNom(seat, living);
+    return info && t ? tr(`אני ${roleName(id)}, והמידע שלי מצביע על ${nameOf(t.on)}.`, `I'm the ${roleName(id)}, and my info points at ${nameOf(t.on)}.`) : tr(`אני ${roleName(id)}. שום דבר מיוחד הלילה.`, `I'm the ${roleName(id)}. Nothing special last night.`);
+  }
+  // why someone nominates: a clash of claims, their own info, a player who won't say their role, or what the whole table says
+  function reasonFor(by, on) {
+    const cl = clashOf(on), mine = said(by) && infoRole(B().getRole(claimOf(by)));
+    if (!evil(by) && cl) return tr(`${nameOf(on)} טוען שהוא ${roleName(claimOf(on))}, אבל גם ${nameOf(cl)} טוען לאותו תפקיד. אחד מהם משקר.`, `${nameOf(on)} claims ${roleName(claimOf(on))}, but so does ${nameOf(cl)}. One of them is lying.`);
+    const q = !evil(by) && mine ? quoteOf(by) : "";
+    if (q && new RegExp(nameOf(on).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![0-9])").test(q)) return tr(`בתור ${roleName(claimOf(by))} קיבלתי ${q}, ו־${nameOf(on)} מופיע שם.`, `As the ${roleName(claimOf(by))} I got ${q}, and ${nameOf(on)} is in it.`);
+    if (mine && (evil(by) || sus(by, on) > 0.5)) return tr(`בתור ${roleName(claimOf(by))}, המידע שקיבלתי מצביע על ${nameOf(on)}.`, `As the ${roleName(claimOf(by))}, my info points at ${nameOf(on)}.`);
+    if (!said(on)) return tr(`${nameOf(on)} עדיין לא אמר מה התפקיד שלו. מי שמסתיר — חשוד.`, `${nameOf(on)} still hasn't said their role. Hiding it is suspicious.`);
+    if (evil(by)) return tr(`הסיפור של ${nameOf(on)} בתור ${roleName(claimOf(on))} לא מסתדר עם מה ששמענו הלילה.`, `${nameOf(on)}'s story as the ${roleName(claimOf(on))} doesn't fit what we heard last night.`);
+    return tr(`רוב השולחן חושד ב־${nameOf(on)}, והמידע של כמה שחקנים מצביע עליו.`, `Most of the table suspects ${nameOf(on)}, and several players' info points at them.`);
+  }
+  // the nominee's answer: their claim (and info), and a word about the clash or the accuser
+  function defenseOf(on, by) {
+    const first = !said(on); (D.said = D.said || {})[on] = D.state.day || 1;
+    const cl = clashOf(on), base = first ? claimLine(on) : tr(`אני ${roleName(claimOf(on))}, כמו שאמרתי.`, `I'm the ${roleName(claimOf(on))}, as I said.`);
+    if (cl) return base + " " + tr(`${nameOf(cl)} הוא זה שמשקר.`, `${nameOf(cl)} is the liar.`);
+    return base + " " + (evil(on) || sus(on, by) > 0.5 ? tr(`ודווקא ${nameOf(by)} מאשים מהר מדי.`, `And ${nameOf(by)} is far too quick to accuse.`) : tr("אם תוציאו אותי להורג תאבדו מידע.", "Execute me and you lose info."));
+  }
+  // the day's talk, line by line: who claims what, clashes someone spots, and who suspects whom (and the answer)
+  function dayTalk(st) {
+    const day = st.day || 1, seats = st.seats || [], up = seats.filter(s => s.alive).map(s => s.seat), all = seats.map(s => s.seat), lines = [];
+    const sd = D.said = D.said || {}, spotted = D.spotted = D.spotted || {};
+    for (const s of up) if (!sd[s] && Math.random() < (evil(s) ? (day === 1 ? 0.7 : 1) : (day === 1 ? 0.6 : 0.9))) { sd[s] = day; lines.push([s, claimLine(s)]); }
+    for (const s of all) { const c = clashOf(s); if (!c) continue; const k = [s, c].sort().join("_"); if (spotted[k]) continue; spotted[k] = day;
+      const by = rnd(up.filter(x => x !== s && x !== c && !evil(x))) || rnd(up.filter(x => x !== s && x !== c)); if (by == null) continue;
+      lines.push([by, tr(`רגע — ${nameOf(s)} ו־${nameOf(c)} טוענים שניהם להיות ${roleName(claimOf(s))}. אחד מהם משקר.`, `Wait — ${nameOf(s)} and ${nameOf(c)} both claim ${roleName(claimOf(s))}. One of them is lying.`)]); }
+    const voices = [...up].sort(() => Math.random() - 0.5).slice(0, Math.min(3, up.length));
+    for (const v of voices) { const t = pickNom(v, up.filter(x => x !== v)); if (!t) continue; lines.push([v, reasonFor(v, t.on)]); if (Math.random() < 0.6) lines.push([t.on, defenseOf(t.on, v)]); }
+    return lines;
   }
   // how fast the simulation runs (1, 2 or 4)
   const speed = () => { const f = flag(); return f && [1, 2, 4].includes(f.speed) ? f.speed : 2; };
@@ -210,7 +312,7 @@
           const good = pool.filter(s => !evil(s)), fresh = good.filter(s => !tried.includes(s));
           let pref = evil(me) ? (fresh.length ? fresh : good) : pool;
           if (!evil(me) && pool.length > 2 && Math.random() < 0.7) {   // a good bot checks the players it suspects, and protects the ones it trusts
-            const guard = /מוגן|להגן|protect|safe/i.test(w.text || ""), by = [...pool].sort((a, b) => sus(me, b) - sus(me, a));
+            const guard = /מוגן|להגן|protect|safe/i.test(w.text || ""), by = [...pool].sort((a, b) => view(me, b) - view(me, a));
             pref = guard ? by.slice(-2) : by.slice(0, 2);
           }
           const x = rnd(pref.length ? pref : pool);
@@ -233,19 +335,21 @@
         const id = shownId(s.seat), d = pg(keyOf(s.seat)); if (!d || d.spent || d.act && d.act.kind === "day" && d.act.at > now() - 60e3) continue;
         const ok = (id === "slayer" && s.alive) || (id === "psychopath" && s.alive) || (id === "klutz" && !s.alive);
         if (!ok || !chance(0.04)) continue;
-        const pool = living.filter(x => x !== s.seat), aim = id === "klutz" && !evil(s.seat) ? { on: [...pool].sort((a, b) => sus(s.seat, a) - sus(s.seat, b))[0] } : pickNom(s.seat, pool), pref = evil(s.seat) ? pool.filter(x => !evil(x)) : pool, t = aim && Math.random() < 0.7 ? aim.on : rnd(pref.length ? pref : pool);
+        const pool = living.filter(x => x !== s.seat), aim = id === "klutz" && !evil(s.seat) ? { on: [...pool].sort((a, b) => view(s.seat, a) - view(s.seat, b))[0] } : pickNom(s.seat, pool), pref = evil(s.seat) ? pool.filter(x => !evil(x)) : pool, t = aim && Math.random() < 0.7 ? aim.on : rnd(pref.length ? pref : pool);
         if (t == null) continue;
         d.act = { wake: null, kind: "day", targets: [t], roles: [], at: now() }; changed = true;
         log("⚔️", tr(`${nameOf(s.seat)} משתמש ביכולת היום על ${nameOf(t)}`, `${nameOf(s.seat)} uses a day ability on ${nameOf(t)}`));
       }
-      if (since("day" + st.day) > beat() * 1.5) { mark.key = ""; AU().skip(); }
+      const tq = D.talkQ = D.talkQ && D.talkQ.day === st.day ? D.talkQ : { day: st.day, lines: dayTalk(st) };
+      if (tq.lines.length && chance(0.4)) { const [s, t] = tq.lines.shift(); log("💬", `${nameOf(s)}: ${t}`); }
+      if (!tq.lines.length && since("day" + st.day) > beat() * 1.5) { mark.key = ""; AU().skip(); }
     }
     if (st.phase === "nominate") {
       const nom = st.nom, today = st.today || {}, noms = Object.keys(today.by || {}).length;
       if (nom && nom.open && nom.stage === "defense") {
         const da = pg(keyOf(nom.by)), dd = pg(keyOf(nom.on));
-        if (da && !(da.defense && da.defense.nom === nom.id) && chance(0.4)) { da.defense = { nom: nom.id, text: say("acc"), at: now() }; changed = true; }
-        if (dd && !(dd.defense && dd.defense.nom === nom.id) && chance(0.4)) { dd.defense = { nom: nom.id, text: say("def"), at: now() }; changed = true; }
+        if (da && !(da.defense && da.defense.nom === nom.id) && chance(0.4)) { da.defense = { nom: nom.id, text: reasonFor(nom.by, nom.on), at: now() }; changed = true; }
+        if (dd && !(dd.defense && dd.defense.nom === nom.id) && chance(0.4)) { dd.defense = { nom: nom.id, text: defenseOf(nom.on, nom.by), at: now() }; changed = true; }
         if (since("def" + nom.id) > beat()) { mark.key = ""; AU().skip(); }
       } else if (nom && nom.open && nom.stage === "vote") {
         for (const s of seats) {
@@ -268,15 +372,18 @@
     const me = s.seat, on = nom.on, alive = (st.seats || []).filter(x => x.alive).length, b = (st.today || {}).block, top = b && b.seat ? b.votes : 0;
     const need = Math.max(Math.ceil(alive / 2), top + 1), sofar = Object.values(D.p).filter(d => d.vote && d.vote.nom === nom.id && d.vote.v === "yes").length;
     if (me === on) return evil(me) ? false : Math.random() < 0.05;
+    const gob = (AU().peek && AU().peek().gob) || null;
+    if (gob && +gob.seat === +on && gob.day === (st.day || 1)) return evil(me) && evil(on);   // a public Goblin claim: executing it wins for the claimer's team, so good never votes
     if (evil(me)) {
       if (evil(on)) return Math.random() < ((truth(on) || {}).role.type === "demon" ? 0.03 : 0.12);
-      const rush = vortoxOn() ? 0.3 : (alive <= 4 ? 0.85 : 0.55);   // with the Vortox alive, no execution wins for evil; votes give evil away, so not every time
+      if (alive <= 4) return Math.random() < 0.85;   // the endgame: every good death counts
+      const rush = 0.2 + 0.6 * talk(on) - (vortoxOn() ? 0.15 : 0);   // blend in: vote with the room, so the votes don't give the team away
       return Math.random() < (s.alive ? rush : rush * 0.6);
     }
-    const mine = sus(me, on), mayorEnd = alive === 3 && (B()._state.players || []).some(p => p.role.id === "mayor" && ((st.seats || []).find(x => x.seat === p.seat) || {}).alive !== false);
+    const mine = view(me, on), mayorEnd = alive === 3 && (B()._state.players || []).some(p => p.role.id === "mayor" && ((st.seats || []).find(x => x.seat === p.seat) || {}).alive !== false);
     let thr = 0.55;
     if (!(b && b.seat)) thr -= vortoxScript() ? 0.2 : 0.08;   // nobody on the block yet: lean toward executing someone today
-    else thr = Math.max(thr, sus(me, b.seat) + 0.05);         // someone is already on the block: vote only for a stronger suspect
+    else thr = Math.max(thr, view(me, b.seat) + 0.05);         // someone is already on the block: vote only for a stronger suspect
     if (alive <= 4 && !(b && b.seat)) thr -= 0.1;   // few left: a day without an execution hands the night to the Demon
     const tw = (AU().peek && AU().peek().twin) || null; if (tw && +tw.g === +on) thr += 0.2;   // the good twin claims openly and usually argues the town out of it
     if (mayorEnd) thr += 0.3;                                 // 3 left with a Mayor: no execution can win for good
@@ -286,12 +393,14 @@
   // who nominates next and whom (null = the day ends): until someone is on the block, the town keeps nominating
   // the strongest suspect; once someone is there, another nomination comes only for a clearly stronger suspect
   function nextNom(st, living, today, noms) {
-    const by = living.filter(s => !(today.by || {})[s]), onOk = living.filter(s => !(today.on || {})[s]), b = today.block, cap = Math.min(5, living.length - 1);
+    const mmSet = !!(AU().peek && AU().peek().mm);   // (not after the Mastermind's extra day began: the engine can't execute a dead Zombuul then)
+    const cand = living.concat((st.seats || []).filter(s => !s.alive && !mmSet && (truth(s.seat) || {}).role && truth(s.seat).role.id === "zombuul").map(s => s.seat));   // a Zombuul faking death can still be nominated (if the town suspects it)
+    const by = living.filter(s => !(today.by || {})[s]), onOk = cand.filter(s => !(today.on || {})[s]), b = today.block, cap = Math.min(5, living.length - 1);
     if (!by.length || !onOk.length || noms >= cap) return null;
     const offers = by.map(x => { const o = pickNom(x, onOk); return o && { by: x, on: o.on, v: o.v + (Math.random() - 0.5) * 0.2 }; }).filter(Boolean).sort((a, c) => c.v - a.v);
     const o = offers[0]; if (!o) return null;
     if (b && b.seat) {
-      const goodView = living.filter(x => !evil(x) && x !== b.seat), held = goodView.length ? goodView.reduce((t, x) => t + sus(x, b.seat), 0) / goodView.length : 0.5;
+      const goodView = living.filter(x => !evil(x) && x !== b.seat), held = goodView.length ? goodView.reduce((t, x) => t + view(x, b.seat), 0) / goodView.length : 0.5;
       return o.v > held + 0.12 && Math.random() < 0.6 ? o : null;
     }
     const lean = (st.day || 1) === 1 && !vortoxScript() ? 0.5 : 0.4;   // day 1 without a Vortox in the script: a little more careful
