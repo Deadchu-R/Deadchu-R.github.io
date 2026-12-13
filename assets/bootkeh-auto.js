@@ -1198,6 +1198,14 @@
         <ol class="bka-log">${a.log.map(x => `<li><small>${esc(x.when)}</small> ${esc(x.text)}</li>`).join("")}</ol></details>
       <button type="button" class="bk-btn bk-wide" onclick="window.BKAuto.finish()">${tr("סיים ומחק את הדפים של השחקנים", "Finish and delete the players' pages")}</button>`;
   }
+  // in a simulation only: a seat's role and its color (evil red, good blue, outsider gray); null in a real game
+  function simCard(seat) {
+    if (!(window.BKSim && window.BKSim.on())) return null;
+    const p = ((B()._state || {}).players || []).find(x => x.seat === seat), r = p && p.role;
+    if (!r) return null;
+    const cls = p.alignment === "evil" ? "evil" : r.type === "outsider" ? "out" : "good";
+    return { cls, icon: r.icon || "", name: he() ? r.name_he : r.name_en };
+  }
   // the whole public screen
   function html() {
     const a = S(), st = X() && X().ST.game;
@@ -1211,7 +1219,7 @@
       <ol class="bk-steps">${[tr("הצטרפות", "Join"), tr("לילה", "Night"), tr("יום", "Day"), tr("ערב", "Evening")].map((x, i) => `<li class="${i < at ? "done" : i === at ? "on" : ""}"><span>${x}</span></li>`).join("")}</ol>
       <section class="bk-lp-sec bka-now">${nowHTML(a, st)}</section>
       <section class="bk-lp-sec"><h4>${tr("העיירה", "The town")}</h4>
-        <div class="bka-town">${seats.map(s => `<span class="${s.alive ? "" : "dead"}"><b>${s.seat}. ${esc(s.name)}</b><small>${s.alive ? tr("חי", "alive") : s.ghost ? tr("מת · יש הצבעה", "dead · has a vote") : tr("מת", "dead")}</small></span>`).join("")}</div></section>
+        <div class="bka-town">${seats.map(s => { const k = simCard(s.seat); return `<span class="${[k ? k.cls : "", s.alive ? "" : "dead"].join(" ").trim()}"><b>${s.seat}. ${esc(s.name)}</b>${k ? `<small>${k.icon} ${esc(k.name)}</small>` : ""}<small>${s.alive ? tr("חי", "alive") : s.ghost ? tr("מת · יש הצבעה", "dead · has a vote") : tr("מת", "dead")}</small></span>`; }).join("")}</div></section>
       ${a.news.length ? `<section class="bk-lp-sec"><h4>${tr("הכרזות", "Announcements")}</h4><ul class="bka-news">${a.news.map(x => `<li>${esc(x.text)}</li>`).join("")}</ul></section>` : ""}
       <div class="bk-row bka-ctl"><button type="button" class="bk-btn" onclick="window.BKAuto.pause()">${a.paused ? "▶ " + tr("המשך", "Resume") : "❚❚ " + tr("השהה", "Pause")}</button>
         <button type="button" class="bk-btn" onclick="window.BKAuto.skip()">⏭ ${tr("לצעד הבא עכשיו", "Next step now")}</button></div>
@@ -1277,7 +1285,10 @@
       .bka-town { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
       .bka-town span { display: flex; flex-direction: column; padding: 7px 9px; border: 1px solid var(--bk-border, rgba(201,168,90,.35)); border-radius: 10px; background: rgba(0,0,0,.18); }
       .bka-town span.dead { opacity: .55; text-decoration: line-through; text-decoration-color: rgba(255,255,255,.35); }
-      .bka-town span.good b { color: #8fc1ff; } .bka-town span.evil b { color: #ff8f8f; }
+      .bka-town span.good b { color: #8fc1ff; } .bka-town span.evil b { color: #ff8f8f; } .bka-town span.out b { color: #c4c4c4; }
+.bka-town span.good { border-color: rgba(130,180,255,.55); background: rgba(70,120,220,.12); }
+.bka-town span.evil { border-color: rgba(255,120,120,.55); background: rgba(200,60,60,.13); }
+.bka-town span.out { border-color: rgba(190,190,190,.5); background: rgba(150,150,150,.12); }
       .bka-town small { opacity: .8; font-size: 12px; }
       .bka-news, .bka-log { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; line-height: 1.45; }
       .bka-log small { opacity: .7; margin-inline-end: 6px; }

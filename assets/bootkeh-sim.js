@@ -699,7 +699,7 @@
       const s = (st.seats || []).find(x => x.seat === p.seat) || {}, alive = s.alive !== false, th = p.thinks ? B().getRole(p.thinks) : null;
       const tags = [!alive ? (s.ghost ? "👻 " + tr("יש הצבעה", "has a vote") : "💀 " + tr("מת", "dead")) : "", p.isDrunk ? "🍺 " + tr("שיכור", "Drunk") : "", sick.has(p.seat) && !p.isDrunk ? "🧪 " + tr("מורעל / שיכור", "poisoned / drunk") : "",
         th && p.role.id !== "philosopher" ? tr("חושב שהוא ", "thinks: ") + nm(th) : ""].filter(Boolean);
-      return `<span class="${p.alignment === "evil" ? "evil" : "good"}${alive ? "" : " dead"}"><b>${p.seat}. ${esc(String(p.name).split(" / ")[0])}</b><small>${p.role.icon || ""} ${esc(nm(p.role))}</small>${tags.length ? `<em>${tags.map(esc).join(" · ")}</em>` : ""}</span>`;
+      return `<span class="${p.alignment === "evil" ? "evil" : p.role.type === "outsider" ? "out" : "good"}${alive ? "" : " dead"}"><b>${p.seat}. ${esc(String(p.name).split(" / ")[0])}</b><small>${p.role.icon || ""} ${esc(nm(p.role))}</small>${tags.length ? `<em>${tags.map(esc).join(" · ")}</em>` : ""}</span>`;
     }).join("");
     const a = AU()._S ? AU()._S() : null;
     const said = new Set(D.L.map(x => x.text));   // the notebook repeats the info already in the log: keep only its own calls
@@ -734,7 +734,7 @@
       .bks, .bks * { overflow-wrap: anywhere; min-width: 0; }
       .bks-grim span em { display: inline-block; text-decoration: none; }
       .bks-grim span em { font-style: normal; font-size: 11.5px; opacity: .9; margin-top: 3px; color: var(--bk-gold, #e3c27a); }
-      .bks-grim span.evil { border-color: rgba(255,120,120,.45); } .bks-grim span.good { border-color: rgba(130,180,255,.35); }
+      .bks-grim span.evil { border-color: rgba(255,120,120,.45); } .bks-grim span.good { border-color: rgba(130,180,255,.35); } .bks-grim span.out { border-color: rgba(190,190,190,.45); }
       .bks-ctl { display: flex; flex-direction: row !important; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: nowrap; } .bks-ctl span { opacity: .8; font-size: 13px; }
       .bks-ctl .bk-btn { flex: 0 0 auto !important; width: auto !important; min-width: 48px; }
       body.bk-sim-on .bka-now .bk-btn[onclick*="groupSend"] { display: none; }
