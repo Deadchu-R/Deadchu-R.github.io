@@ -118,8 +118,10 @@
     });
     return res;
   }
-  /** Who is poisoned tonight (by tonight's choices). */
-  function poisoned() { try { return R() ? R().resolveNight(players(), acts(), he() ? "he" : "en").poisoned : []; } catch (e) { return []; } }
+  /** Who is poisoned tonight by tonight's choices. */
+  function poisonedByPicks() { try { return R() ? R().resolveNight(players(), acts(), he() ? "he" : "en").poisoned : []; } catch (e) { return []; } }
+  /** Who gets false info tonight: poisoned by tonight's choices, or carrying a "poisoned" / "drunk" reminder token (assets/bootkeh-grimoire.js). */
+  function poisoned() { const a = poisonedByPicks(); try { if (window.BKGrim) window.BKGrim.seatsWith(["poisoned", "drunk"]).forEach(x => { if (!a.includes(x)) a.push(x); }); } catch (e) {} return a; }
   /** The suggestions for one player tonight: [{label, text, truth, kind}] (truth: true / false / null). */
   function suggestions(p) {
     const Rr = R(), out = [], n = N(), first = n === 1;
@@ -333,7 +335,7 @@
       dawn = `<section class="bk-lp-sec"><h4>🌅 ${tr(`בוקר אחרי לילה ${n}`, `Dawn after night ${n}`)}</h4>
         ${deaths.length ? `<p class="bk-hint">${tr("לפי מה שנבחר הלילה, כנראה מת:", "From tonight's choices, probably dead:")}</p><div class="bk-sto-seats">${deaths.map(q => `<button type="button" class="${q.isAlive === false ? "on" : ""}" onclick="window.BKST.toggleAlive(${Q(q.name)})">${q.isAlive === false ? "💀" : "☠"} ${q.seat}. ${esc(first(q.name))}</button>`).join("")}</div>` : `<p class="bk-hint">${tr("סמן מי בחר במי, ואחשב מי כנראה מת (מוגנים, מורעלים).", "Mark who chose whom and I'll work out who probably died (protected, poisoned).")}</p>`}
         ${res.notes.map(x => `<span class="bk-st-note">👁 ${esc(x)}</span>`).join("")}
-        <button type="button" class="bk-btn pri bk-wide bk-big" onclick="window.BKST.goNight(1)">${tr(`ליום ${n + 1} ולילה ${n + 1} ›`, `To day ${n + 1} and night ${n + 1} ›`)}</button></section>`;
+        <button type="button" class="bk-btn pri bk-wide bk-big" onclick="window.BKST.goNight(1)">${tr(`ליום ${n} ולילה ${n + 1} ›`, `To day ${n} and night ${n + 1} ›`)}</button></section>`;
     } catch (e) { console.warn(e); } }
     box.innerHTML = `<div class="bk-lp bk-sto" dir="${he() ? "rtl" : "ltr"}">
       <div class="bk-lp-head"><div><small>📜 ${tr("מצב מספר סיפורים", "Storyteller mode")}</small><b>${tr(`לילה ${n}`, `Night ${n}`)}</b></div>
@@ -354,6 +356,7 @@
       ${dawn}
       <button type="button" class="bk-btn bk-wide" onclick="window.BKST.restart()">↺ ${tr("משחק חדש עם אותם שחקנים", "New game, same players")}</button>
     </div>`;
+    if (window.BKGrim) { try { window.BKGrim.afterRender(box); } catch (e) { console.warn(e); } }   // night order, tokens, votes, info screen
     if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.s, keep.e); } catch (e) {} } }
   }
   function restToggle(open) { ui.restOpen = open; }
@@ -363,5 +366,5 @@
     B().redeal && B().redeal(); newGame(); render();
   }
 
-  window.BKST = { RUN_MODES, mode, setMode, renderPicker, restore, dealt, changed, render, type, useSug, pick, pickRole, fillAll, goNight, toggleAlive, setExecuted, show, hide, whatsapp, copy, openRow, restToggle, restart, _S: () => S };
+  window.BKST = { RUN_MODES, mode, setMode, renderPicker, restore, dealt, changed, render, type, useSug, pick, pickRole, fillAll, goNight, toggleAlive, setExecuted, show, hide, whatsapp, copy, openRow, restToggle, restart, woken, poisoned, poisonedByPicks, _S: () => S };
 })();
