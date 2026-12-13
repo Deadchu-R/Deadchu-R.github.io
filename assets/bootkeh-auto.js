@@ -1197,10 +1197,11 @@
   function endHTML(a, st) {
     const rev = st.reveal || [];
     return `<div class="bk-win ${st.winner}"><b>${st.winner === "good" ? tr("🏆 הטובים ניצחו", "🏆 Good won") : tr("😈 הרעים ניצחו", "😈 Evil won")}</b><span>${esc(st.notice ? st.notice.text : "")}</span></div>
-      <section class="bk-lp-sec"><h4>${tr("מי היה מי", "Who was who")}</h4><div class="bka-town">${rev.map(r => `<span class="${r.align}"><b>${r.seat}. ${esc(r.name)}</b><small>${r.icon || ""} ${esc(he() ? r.he : r.en)}</small></span>`).join("")}</div></section>
+      ${st.summary && window.BKStory ? `<section class="bk-lp-sec bks-st">${window.BKStory.html(st.summary, he())}</section>` : `<section class="bk-lp-sec"><h4>${tr("מי היה מי", "Who was who")}</h4><div class="bka-town">${rev.map(r => `<span class="${r.align}"><b>${r.seat}. ${esc(r.name)}</b><small>${r.icon || ""} ${esc(he() ? r.he : r.en)}</small></span>`).join("")}</div></section>`}
       <details class="bk-lp-sec bk-ie" open><summary><h4>📓 ${tr("היומן של המחשב", "The computer's notebook")}</h4><small>${tr("כל ההחלטות שלו", "every call it made")}</small></summary>
         <ol class="bka-log">${a.log.map(x => `<li><small>${esc(x.when)}</small> ${esc(x.text)}</li>`).join("")}</ol></details>
-      <button type="button" class="bk-btn bk-wide" onclick="window.BKAuto.finish()">${tr("סיים ומחק את הדפים של השחקנים", "Finish and delete the players' pages")}</button>`;
+      <button type="button" class="bk-btn bk-wide" onclick="window.BKAuto.finish()">${tr("סיים ומחק את הדפים של השחקנים", "Finish and delete the players' pages")}</button>
+      ${st.summary ? `<p class="bk-hint">${tr("הסיכום יישאר זמין לשחקנים בקישורים שלהם גם אחרי המחיקה, עד שהוא פג.", "The players can still open the summary from their links after this, until it expires.")}</p>` : ""}`;
   }
   // in a simulation only: a seat's role and its color (evil red, good blue, outsider gray); null in a real game
   function simCard(seat) {
@@ -1246,7 +1247,8 @@
   async function finish() {
     if (window.BKSim && window.BKSim.on()) return window.BKSim.end();   // a simulation: nothing real to delete
     const g = B().liveGame(); if (!g) return;
-    if (!confirm(tr("למחוק את הדפים של השחקנים? הקישורים יפסיקו לעבוד.", "Delete the players' pages? The links will stop working."))) return;
+    const st = X() && X().ST.game, kept = st && st.phase === "end" && st.summary;
+    if (!confirm(kept ? tr("למחוק את הדפים הפרטיים של השחקנים? בקישורים יישאר רק סיכום המשחק, עד שהוא פג.", "Delete the players' private pages? Their links will show only the game summary, until it expires.") : tr("למחוק את הדפים של השחקנים? הקישורים יפסיקו לעבוד.", "Delete the players' pages? The links will stop working."))) return;
     try { await C().endGame(g.gameId); } catch (e) { console.warn(e); }
     try { localStorage.removeItem("bk_auto_s_" + g.gameId); } catch (e) {}
     setFlag(null); A = null; document.body.classList.remove("bk-auto-on");

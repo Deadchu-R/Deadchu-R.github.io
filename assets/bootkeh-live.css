@@ -634,3 +634,31 @@ html.bk-devall, html.bk-devall body { overflow: auto !important; }
 .bkp-log summary { cursor: pointer; font-weight: 700; } .bkp-log > div { padding: 8px 0; border-top: 1px solid rgba(255, 255, 255, .07); } .bkp-log small { opacity: .65; } .bkp-log p { margin: 2px 0 0; }
 .bk-ie-log { font-size: 13px; } .bk-ie-log > div { padding: 4px 0; border-top: 1px solid rgba(255, 255, 255, .06); } .bk-ie-log small { opacity: .6; }
 .bk-manual { align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+
+/* ---------- end-of-game summary (assets/bootkeh-story.js) ---------- */
+.bks { display: grid; gap: 10px; min-width: 0; }
+.bks h2 { margin: 0; font: 800 26px/1.2 "Cinzel Decorative", var(--bk-font-serif); color: var(--bk-gold-light); text-align: center; }
+.bks h3 { margin: 6px 0 0; font-size: 15px; color: #d8c9a6; }
+.bks-why { margin: 0; text-align: center; color: #e9dcc0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.bks-seats > div.dead { opacity: .7; }
+.bks-seats b, .bks-seats small { min-width: 0; overflow-wrap: anywhere; }
+.bks-seats small em { display: block; font-style: normal; font-size: 11px; color: #b9a67f; }
+.bks-sec, .bks-per { border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(212, 175, 55, .18); padding: 4px 10px; }
+.bks-sec > summary, .bks-per > summary { cursor: pointer; font-weight: 700; padding: 8px 0; color: var(--bk-gold-light); overflow-wrap: anywhere; }
+.bks-per > summary small { color: #b9a67f; font-weight: 400; margin-inline-start: 4px; }
+.bks-per.night { background: rgba(60, 50, 120, .18); }
+.bks-roles { display: grid; gap: 8px; padding-bottom: 8px; }
+.bks-role { padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, .05); border-inline-start: 3px solid #93c5fd; min-width: 0; }
+.bks-role.outsider { border-color: #9ca3af; } .bks-role.minion, .bks-role.demon { border-color: #fca5a5; }
+.bks-role-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .bks-role-h span { font-size: 20px; }
+.bks-role-h small { color: #b9a67f; font-size: 12px; }
+.bks-role p { margin: 6px 0 4px; font-size: 14px; line-height: 1.45; color: #efe4cc; overflow-wrap: anywhere; }
+.bks-who { color: #d8c9a6; font-size: 12px; overflow-wrap: anywhere; }
+.bks-pers { display: grid; gap: 8px; }
+.bks-per ul { list-style: none; margin: 0; padding: 0 0 8px; display: grid; gap: 4px; }
+.bks-per li { display: grid; grid-template-columns: 22px 1fr; gap: 6px; align-items: start; font-size: 14px; line-height: 1.45; }
+.bks-per li p { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; color: #efe4cc; }
+.bks-per li.k-death p { color: #fca5a5; } .bks-per li.k-st p { color: #b9a67f; font-size: 13px; } .bks-per li.k-notice p { color: #f1dfb5; }
+.bks-legend { margin: 0; font-size: 12px; color: #b9a67f; line-height: 1.5; }
+.bks-until { text-align: center; }
+.bks-st .bks { text-align: start; }

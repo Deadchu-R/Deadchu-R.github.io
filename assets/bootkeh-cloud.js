@@ -219,13 +219,23 @@
     return db.collection("bk_games").doc(gameId).collection("t").onSnapshot(q => { const o = {}; q.forEach(d => { o[d.data().seat] = true; }); cb(o); }, e => console.warn("watchTaken", e.message));
   };
 
-  // End the game: delete every page of it (links stop working right away).
+  // Storyteller, when the game ends: keep the shared game (with its summary) readable until `until` (ms) — a few hours.
+  // Only the game document moves; the private pages keep their own expiry (the rules don't let it change).
+  C.keepUntil = async (gameId, until) => {
+    await storyteller();
+    await db.collection("bk_games").doc(gameId).update({ expiresAt: FV.Timestamp.fromMillis(Math.min(+until || Date.now(), Date.now() + 12 * 3600e3)) });
+  };
+
+  // End the game: delete every page of it (links stop working right away). A game that is already over and has a
+  // summary keeps only its shared document (no secrets left in it but the summary everyone may see) until it expires.
   C.endGame = async gameId => {
     const uid = await storyteller();
+    let keep = false;
+    try { const g = await db.collection("bk_games").doc(gameId).get(); const x = g.exists ? g.data() : null; keep = !!(x && x.state && x.state.phase === "end" && x.state.summary && x.expiresAt && x.expiresAt.toMillis() > Date.now()); } catch (e) {}
     const ps = await db.collection("bk_games").doc(gameId).collection("p").where("owner", "==", uid).get();
     const cs = await db.collection("bk_games").doc(gameId).collection("c").where("owner", "==", uid).get();
     const ts = await db.collection("bk_games").doc(gameId).collection("t").get().catch(() => ({ forEach() {} }));
-    const b = db.batch(); ps.forEach(d => b.delete(d.ref)); cs.forEach(d => b.delete(d.ref)); ts.forEach(d => b.delete(d.ref)); b.delete(db.collection("bk_games").doc(gameId));
+    const b = db.batch(); ps.forEach(d => b.delete(d.ref)); cs.forEach(d => b.delete(d.ref)); ts.forEach(d => b.delete(d.ref)); if (!keep) b.delete(db.collection("bk_games").doc(gameId));
     await b.commit();
     try { const s = JSON.parse(localStorage.getItem("bk_live_game") || "null"); if (s && s.gameId === gameId) localStorage.removeItem("bk_live_game"); } catch (e) {}
   };
