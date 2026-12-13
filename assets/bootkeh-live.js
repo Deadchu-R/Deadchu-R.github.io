@@ -817,10 +817,22 @@
     return `<ol class="bk-steps">${steps.map(([k, n], i) => `<li class="${i < at ? "done" : i === at ? "on" : ""}"><button type="button" onclick="window.BKLive.setPhase('${k}')" title="${tr("קפוץ לשלב הזה", "Jump to this step")}">${n}</button></li>`).join("")}</ol>`;
   }
 
+  // run a change to the panel while the part the user is reading stays put on the screen (no jumps when text above grows)
+  function keepScroll(box, fn) {
+    if (!box || typeof window === "undefined") return fn();
+    const cand = el => [...el.querySelectorAll("h4, .bks-tbl, [data-k]")], keyOf = e => e.dataset.k ? "k:" + e.dataset.k : e.classList.contains("bks-tbl") ? "tbl" : "h:" + e.textContent.trim();
+    const vis = cand(box).map(e => [e, e.getBoundingClientRect().top]).filter(([, t]) => t > -40 && t < window.innerHeight);
+    const pick = vis.length ? vis[0] : null, key = pick && keyOf(pick[0]), top = pick && pick[1];
+    fn();
+    if (!pick) return;
+    const now = cand(box).find(e => keyOf(e) === key); if (!now) return;
+    const d = now.getBoundingClientRect().top - top; if (Math.abs(d) > 1) window.scrollBy(0, d);
+  }
   function render() {
     const box = document.getElementById("bkLivePanel"); if (!box) return;
     const a = document.activeElement, keep = a && box.contains(a) && a.id ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
-    draw(box);
+    const tbl = box.querySelector(".bks-tbl");   // the simulation's table keeps its live bubbles across a redraw
+    keepScroll(box, () => { draw(box); const nt = tbl && box.querySelector(".bks-tbl"); if (nt) { nt.replaceWith(tbl); if (window.BKSim && window.BKSim.paint) window.BKSim.paint(); } });
     if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.s, keep.e); } catch (e) {} } }
   }
   function draw(box) {
@@ -1399,7 +1411,7 @@
     };
   }
 
-  window.BKLive = { devMode, decide: decideOpt, toggleRcpt, sendCustom, pickRole, endDay, declareWin, dismissWin: () => { ST.win = null; render(); }, runWake, runSend, runGo, pickSeat, sendPick, gotIt, useChip, sendInfo, editInfo: (seat, v) => { ST.edit[seat] = v; }, ieToggle: o => { ST.ieOpen = o; },
+  window.BKLive = { keepScroll, devMode, decide: decideOpt, toggleRcpt, sendCustom, pickRole, endDay, declareWin, dismissWin: () => { ST.win = null; render(); }, runWake, runSend, runGo, pickSeat, sendPick, gotIt, useChip, sendInfo, editInfo: (seat, v) => { ST.edit[seat] = v; }, ieToggle: o => { ST.ieOpen = o; },
     groupSend, openLobby, startFlow, toggleDeath, announceDawn, openRoles, closeRoles, attach, render, syncSeats, setPhase, announce, openNom, toggleHand, closeNom, sendNight, draft: (seat, v) => { ST.draft[seat] = v; },
     toggleManual: () => { ST.manual = !ST.manual; render(); }, openDevAll, devAllUrl, startVote, addTime, setTime, autoNight, autoText, broadcastNight, checkBcast, endNightAuto, announcePreset, playerNom, playerDay, pickDay, setNote, autoToggle: o => { ST.autoOpen = o; }, openPlayer, enableAlerts, playerVote, playerDefend, toggleReveal,
     // for the computer storyteller (assets/bootkeh-auto.js)

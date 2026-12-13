@@ -409,15 +409,26 @@
     const tq = D.talkQ = D.talkQ && D.talkQ.day === day ? D.talkQ : { day, lines: dayTalk(st) };
     if (!D.rooms || D.rooms.day !== day) D.rooms = { day, list: makeRooms(day, seats.filter(s => s.alive).map(s => s.seat)), past: (D.rooms && D.rooms.past || []).concat(D.rooms ? D.rooms.list : []).slice(-12) };
     while (tq.lines.length && !aliveS(tq.lines[0][0])) tq.lines.shift();   // a player who died since stays quiet
-    if (tq.lines.length && chance(0.4)) { const [s, t, tag] = tq.lines.shift(); log("💬", `${nameOf(s)}: ${t}`, [s]); bubble(s, t, null); if (tag === "claim") checkCaught(s); }
-    const open = D.rooms.list.filter(r => r.q.length && r.members.every(aliveS));
-    if (open.length && chance(0.45)) {
-      const r = rnd(open), ln = r.q.shift(), [s, t] = ln;
-      r.lines.push({ seat: s, text: t, at: now() }); heard(r, ln); bubble(s, t, r.id);
-      log("🤫", `${r.members.map(nameOf).join(" · ")} — ${nameOf(s)}: ${t}`, r.members);
+    D.typing = D.typing || {};
+    const pp = D.pend;   // the public line someone is typing right now
+    if (pp && (!aliveS(pp.s) || pp.day !== day)) { delete D.typing[pp.s]; D.pend = null; }
+    else if (pp && now() >= pp.due) { D.pend = null; delete D.typing[pp.s]; log("💬", `${nameOf(pp.s)}: ${pp.t}`, [pp.s]); bubble(pp.s, pp.t, null); if (pp.tag === "claim") checkCaught(pp.s); paint(); }
+    else if (!pp && tq.lines.length && chance(0.4)) { const [s, t, tag] = tq.lines.shift(); D.pend = { s, t, tag, day, due: now() + typeMs(t) }; D.typing[s] = { at: now(), room: null }; paint(); }
+    const rp = D.rpend;   // the side-room line someone is typing right now
+    const rr = rp && D.rooms.list.find(r => r.id === rp.room);
+    if (rp && (!rr || !rr.members.every(aliveS))) { delete D.typing[rp.ln[0]]; D.rpend = null; }
+    else if (rp && now() >= rp.due) {
+      D.rpend = null; const ln = rp.ln, [s, t] = ln; delete D.typing[s];
+      rr.lines.push({ seat: s, text: t, at: now() }); heard(rr, ln); bubble(s, t, rr.id);
+      log("🤫", `${rr.members.map(nameOf).join(" · ")} — ${nameOf(s)}: ${t}`, rr.members); paint();
+    } else if (!rp) {
+      const open = D.rooms.list.filter(r => r.q.length && r.members.every(aliveS) && !(D.pend && r.members.includes(D.pend.s)));
+      if (open.length && chance(0.45)) { const r = rnd(open), ln = r.q.shift(); D.rpend = { room: r.id, ln, due: now() + typeMs(ln[1]) }; D.typing[ln[0]] = { at: now(), room: r.id }; paint(); }
     }
     return tq;
   }
+  // how long a bot "types" a line before it shows (longer lines take longer; faster at a higher speed)
+  function typeMs(t) { return Math.min(3600, 650 + 32 * String(t).length) / speed(); }
   // the latest words over a player's head (shown for a few seconds)
   function bubble(seat, text, room) { (D.bub = D.bub || {})[seat] = { text, at: now(), room }; }
   // how fast the simulation runs (1, 2 or 4)
@@ -481,8 +492,9 @@
         log("⚔️", tr(`${nameOf(s.seat)} משתמש ביכולת היום על ${nameOf(t)}`, `${nameOf(s.seat)} uses a day ability on ${nameOf(t)}`));
       }
       const tq = talkStep(st, seats);
-      if (!tq.lines.length && since("day" + st.day) > beat() * 1.5) { mark.key = ""; AU().skip(); }
+      if (!tq.lines.length && !D.pend && since("day" + st.day) > beat() * 1.5) { mark.key = ""; AU().skip(); }
     }
+    if (st.phase !== "day" && (D.pend || D.rpend || Object.keys(D.typing || {}).length)) { D.pend = D.rpend = null; D.typing = {}; paint(); }   // the talk stops with the day
     if (st.phase === "nominate") {
       const nom = st.nom, today = st.today || {}, noms = Object.keys(today.by || {}).length;
       if (nom && nom.open && nom.stage === "defense") {
@@ -504,6 +516,7 @@
       } else if (D.dayOver === st.day && !(nom && nom.open) && since("eve" + st.day + "_" + noms) > beat()) { mark.key = ""; AU().skip(); }
     }
     if (changed) fire("players");
+    paint();   // the table, rooms and log follow the talk as it happens
   }
   // a bot's vote on the open nomination: good bots vote by their hunch, harder when no one is on the block yet;
   // evil bots vote good players out and keep their own team alive (now and then they vote on a teammate to look good)
@@ -596,7 +609,7 @@
   // =============================================================================================
   // everything on the board that only the simulation shows (drawn inside the computer's public screen)
   // ---- the board: the table with each player's latest words, lines between players talking aside, the side rooms and a filter by player ----
-  const UI = { room: null, follow: null };
+  const UI = { room: null, follow: null, logAt: 0 };
   // where a seat sits around the table, in percent of the board
   const at = (i, n, r) => { const a = -Math.PI / 2 + 2 * Math.PI * i / n; return [50 + r * Math.cos(a), 50 + r * Math.sin(a)]; };
   // all the side rooms this game, today's first
@@ -614,14 +627,56 @@
     const live = (D.rooms && D.rooms.day === D.state.day && ["day", "nominate"].includes(D.state.phase) ? D.rooms.list : []).filter(r => r.lines.length && (r.q.length || t0 - r.lines[r.lines.length - 1].at < fresh));
     live.forEach(r => r.members.forEach(m => { roomOf[m] = r.color; }));
     const lines = live.map(r => { const p = r.members.map(m => at(pos[m], n, 40)); if (p.length > 2) p.push(p[0]); return `<polyline points="${p.map(q => q.map(v => v.toFixed(1)).join(",")).join(" ")}" stroke="${r.color}" />`; }).join("");
-    const bubs = Object.entries(D.state.phase === "end" ? {} : D.bub || {}).filter(([, b]) => t0 - b.at < fresh).sort((a, b) => b[1].at - a[1].at).slice(0, 3).map(([s, b]) => {
-      const [x, y] = at(pos[s] == null ? 0 : pos[s], n, 21), side = x < 50 ? "l" : "r";
-      return `<div class="bks-bub ${side}${b.room ? " priv" : ""}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;${b.room ? `border-color:${(allRooms().find(r => r.id === b.room) || {}).color || ""}` : ""}"><b>${b.room ? "🤫 " : ""}${esc(nameOf(s))}</b>${esc(b.text)}</div>`;
-    }).join("");
+    const bubs = bubbles(pos, n).map(b => bubHtml(b)).join("");
     const toks = seats.map((s, i) => { const [x, y] = at(i, n, 40), f = UI.follow === s.seat;
       return `<button type="button" class="bks-seat${s.alive === false ? " dead" : ""}${evil(s.seat) ? " evil" : ""}${f ? " on" : ""}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;${roomOf[s.seat] ? `--rc:${roomOf[s.seat]}` : ""}" onclick="window.BKSim.follow(${f ? "''" : s.seat})" title="${esc(nameOf(s.seat))}"><i>${s.alive === false ? "💀" : s.seat}</i><small>${esc(nameOf(s.seat))}</small></button>`; }).join("");
     return `<div class="bks-tbl"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${toks}${bubs}</div>`;
   }
+  // the bubbles to show now: who is typing, then the freshest lines (3 at most), placed so they don't cover each other
+  function bubbles(pos, n) {
+    if (!D || D.state.phase === "end") return [];
+    const t0 = now(), fresh = beat() * 4 * 1000, ty = D.typing || {};
+    const list = [...Object.entries(ty).map(([s, b]) => ({ s: +s, typing: true, at: b.at, room: b.room })),
+      ...Object.entries(D.bub || {}).filter(([s, b]) => t0 - b.at < fresh && !ty[s]).map(([s, b]) => ({ s: +s, at: b.at, room: b.room, text: b.text }))]
+      .filter(b => pos[b.s] != null).sort((a, b) => (b.typing ? 1 : 0) - (a.typing ? 1 : 0) || b.at - a.at).slice(0, 3);
+    const placed = [];
+    for (const b of list) {
+      let [x, y] = at(pos[b.s], n, 21); const h = b.typing ? 9 : 17;
+      for (let k = 0; k < 6; k++) {   // push down (or up near the bottom) until it clears the bubbles already placed
+        const hit = placed.find(o => Math.abs(o.x - x) < 38 && Math.abs(o.y - y) < (o.h + h) / 2 + 1);
+        if (!hit) break; y = hit.y + (y >= hit.y || hit.y < 30 ? 1 : -1) * ((hit.h + h) / 2 + 1); if (y > 90 || y < 10) { y = Math.max(10, Math.min(90, y)); x = x < 50 ? Math.min(x + 18, 70) : Math.max(x - 18, 30); }
+      }
+      placed.push(Object.assign(b, { x, y, h }));
+    }
+    return placed;
+  }
+  // one bubble (a line, or "…" while typing); the pop-in keeps its age so a redraw doesn't replay it
+  function bubHtml(b) {
+    const col = b.room ? (allRooms().find(r => r.id === b.room) || {}).color || "" : "", age = Math.max(0, now() - b.at);
+    return `<div class="bks-bub${b.room ? " priv" : ""}${b.typing ? " typing" : ""}" data-k="${b.s}-${b.at}${b.typing ? "t" : ""}" style="left:${b.x.toFixed(1)}%;top:${b.y.toFixed(1)}%;animation-delay:-${age}ms;${col ? `border-color:${col}` : ""}"><b>${b.room ? "🤫 " : ""}${esc(nameOf(b.s))}</b>${b.typing ? `<span class="dots"><i></i><i></i><i></i></span>` : esc(b.text)}</div>`;
+  }
+  // update the talk on the screen right away, without redrawing the whole board (no jumps, no lost scroll)
+  function paint() {
+    if (typeof document === "undefined" || !D || !D.state) return;
+    const tbl = document.querySelector(".bks-tbl"); if (!tbl) return;
+    const keep = LV() && LV().keepScroll ? LV().keepScroll : (_, f) => f();
+    keep(document.getElementById("bkLivePanel"), () => {
+      const w = document.createElement("div"); w.innerHTML = table(); const nt = w.firstElementChild; if (!nt) return;
+      tbl.querySelector("svg").replaceWith(nt.querySelector("svg"));
+      nt.querySelectorAll(".bks-seat").forEach((b, i) => { const o = tbl.querySelectorAll(".bks-seat")[i]; if (o && o.outerHTML !== b.outerHTML) o.replaceWith(b); });
+      const want = new Map([...nt.querySelectorAll(".bks-bub")].map(b => [b.dataset.k, b]));
+      tbl.querySelectorAll(".bks-bub").forEach(b => { const nb = want.get(b.dataset.k); if (!nb) b.remove(); else { b.style.left = nb.style.left; b.style.top = nb.style.top; want.delete(b.dataset.k); } });
+      want.forEach(b => tbl.appendChild(b));
+      const rm = document.querySelector(".bks-roomsw"); if (rm) { const h = roomsHtml(); if (rm.innerHTML !== h) rm.innerHTML = h; }
+      const lg = document.querySelector(".bks-log");
+      if (lg) {
+        const add = D.L.filter(x => x.at > UI.logAt && (UI.follow == null || involves(UI.follow, x)));
+        if (add.length) { UI.logAt = Math.max(UI.logAt, ...add.map(x => x.at)); lg.insertAdjacentHTML("afterbegin", add.sort((x, y) => y.at - x.at).map(x => logLi(x, true)).join("")); }
+      }
+    });
+  }
+  // one line of the live log
+  function logLi(x, fresh) { return `<li data-k="${x.at}"${fresh ? ` class="new"` : ""}><small>${new Date(x.at).toTimeString().slice(0, 8)}</small><i>${x.icon || ""}</i><span>${esc(x.text)}</span></li>`; }
   // the side rooms as chips (today's and earlier), and the one that is open, to read
   function roomsHtml() {
     const list = allRooms().filter(r => r.lines.length && (UI.follow == null || r.members.includes(UI.follow)));
@@ -650,13 +705,13 @@
     const said = new Set(D.L.map(x => x.text));   // the notebook repeats the info already in the log: keep only its own calls
     const lines = [...D.L, ...((a && a.log) || []).filter(x => !said.has(x.text)).map(x => ({ at: x.at, icon: "📓", text: x.text }))].filter(x => UI.follow == null || involves(UI.follow, x)).sort((x, y) => y.at - x.at).slice(0, 160);
     const fol = `<label class="bks-fol">${tr("עקוב אחרי", "Follow")} <select onchange="window.BKSim.follow(this.value)"><option value="">${tr("כולם", "Everyone")}</option>${(st.seats || []).map(s => `<option value="${s.seat}"${UI.follow === s.seat ? " selected" : ""}>${s.seat}. ${esc(nameOf(s.seat))}</option>`).join("")}</select></label>`;
-    const t = d => new Date(d).toTimeString().slice(0, 8);
-    return `<section class="bk-lp-sec bks"><h4>🗣️ ${tr("השולחן — מי מדבר עם מי", "The table — who talks to whom")}</h4>${table()}${fol}${roomsHtml()}</section>
+    UI.logAt = D.L.length ? D.L[D.L.length - 1].at : 0;
+    return `<section class="bk-lp-sec bks"><h4>🗣️ ${tr("השולחן — מי מדבר עם מי", "The table — who talks to whom")}</h4>${table()}${fol}<div class="bks-roomsw">${roomsHtml()}</div></section>
       <section class="bk-lp-sec bks"><h4>🧪 ${tr("סימולציה — הגרימואר", "Simulation — the grimoire")}</h4>
         <div class="bka-town bks-grim">${grim}</div>
         <div class="bk-row bks-ctl"><span>${tr("מהירות", "Speed")}</span>${[1, 2, 4].map(x => `<button type="button" class="bk-btn sm${speed() === x ? " pri" : ""}" onclick="window.BKSim.setSpeed(${x})">${x}×</button>`).join("")}</div></section>
       <section class="bk-lp-sec bks"><h4>📜 ${tr("יומן חי", "Live log")}</h4>
-        <ol class="bks-log">${lines.map(x => `<li><small>${t(x.at)}</small><i>${x.icon || ""}</i><span>${esc(x.text)}</span></li>`).join("")}</ol></section>
+        <ol class="bks-log">${lines.map(x => logLi(x, false)).join("")}</ol></section>
       <button type="button" class="bk-btn bk-wide bka-stop" onclick="window.BKSim.end()">${tr("סיים את הסימולציה", "End the simulation")}</button>`;
   }
 
@@ -693,6 +748,12 @@
       .bks-seat.evil i { border-color: rgba(255,120,120,.7); } .bks-seat.dead { opacity: .45; } .bks-seat.on i { outline: 2px solid var(--bk-gold, #e3c27a); outline-offset: 2px; }
       .bks-seat small { max-width: 58px; font-size: 10.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; text-shadow: 0 1px 2px #000; }
       .bks-bub { position: absolute; transform: translate(-50%, -50%); width: 40%; max-width: 190px; padding: 4px 7px; border-radius: 10px; background: rgba(245,232,205,.96); color: #2b1d0e; border: 2px solid rgba(120,80,40,.5); font-size: 11.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+      .bks-bub { transition: top .35s ease, left .35s ease; animation: bksPop .28s ease-out both; } .bks-bub.typing { width: auto; padding: 3px 8px; }
+      @keyframes bksPop { from { opacity: 0; transform: translate(-50%, -38%) scale(.85); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+      .bks-bub .dots { display: inline-flex; gap: 3px; vertical-align: middle; } .bks-bub .dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .35; animation: bksDot 1.1s infinite; }
+      .bks-bub .dots i:nth-child(2) { animation-delay: .18s; } .bks-bub .dots i:nth-child(3) { animation-delay: .36s; } @keyframes bksDot { 40% { opacity: 1; transform: translateY(-2px); } }
+      .bks-log li.new { animation: bksIn .4s ease-out; } @keyframes bksIn { from { opacity: 0; background: rgba(227,194,122,.25); } }
+      .bks-tbl, .bks-log { overflow-anchor: none; }
       .bks-bub b { margin-inline-end: 4px; } .bks-bub.priv { background: rgba(225,215,245,.96); font-style: italic; }
       .bks-fol { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 2px 0 6px; } .bks-fol select { flex: 1 1 auto; max-width: 100%; }
       .bks-rooms { display: flex; flex-wrap: wrap; gap: 6px; } .bks-rooms > small { opacity: .7; }
@@ -719,5 +780,5 @@
   })();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 40)); else setTimeout(boot, 40);
 
-  window.BKSim = { on, start, end: () => end(false), setSpeed, panel, follow, openRoom, _D: () => D };
+  window.BKSim = { on, start, end: () => end(false), setSpeed, panel, follow, openRoom, paint, _D: () => D };
 })();
