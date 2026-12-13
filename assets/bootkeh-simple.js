@@ -92,52 +92,68 @@
     render();
   }
 
-  // ---------- dragging (mouse at once, touch after a short hold so the list still scrolls) ----------
+  // ---------- dragging: press and hold a seat (in the list or at the table), it glows, drag it, let go on another seat ----------
   let drag = null;
-  /** Starts watching a press on a chip. */
+  const HOLD = 320;   // ms of holding before a seat is picked up
+  /** The seat number of a seat at the table (from its "#7" label). */
+  function seatOf(node) { const n = node && node.querySelector(".bootkeh-seat-num"); return n ? parseInt(n.textContent.replace(/\D+/g, ""), 10) || 0 : 0; }
+  /** Starts watching a press on a chip or on a seat at the table. */
   function down(e) {
-    const chip = e.target.closest("[data-sim-drag]"); if (!chip || e.button > 0) return;
-    drag = { chip, kind: chip.dataset.simDrag, seat: +chip.dataset.seat, x: e.clientX, y: e.clientY, id: e.pointerId, live: false, touch: e.pointerType !== "mouse" };
-    if (drag.touch) drag.timer = setTimeout(() => { if (drag && !drag.live) begin(drag.x, drag.y); }, 260);
+    if (e.button > 0 || !on()) return;
+    const chip = e.target.closest("[data-sim-drag]"), node = !chip && e.target.closest(".bootkeh-seat-node");
+    if (!chip && !node) return;
+    const seat = chip ? +chip.dataset.seat : seatOf(node); if (!seat) return;
+    drag = { el: chip || node, table: !!node, kind: chip ? chip.dataset.simDrag : "name", seat, x: e.clientX, y: e.clientY, id: e.pointerId, live: false, touch: e.pointerType !== "mouse" };
+    drag.timer = setTimeout(() => { if (drag && !drag.live) begin(drag.x, drag.y); }, HOLD);
   }
-  /** The chip starts following the finger / mouse. */
+  /** The seat is picked up: it glows and a bubble follows the finger / mouse. */
   function begin(x, y) {
     drag.live = true;
-    const r = drag.chip.getBoundingClientRect(), g = drag.chip.cloneNode(true);
-    g.className += " bk-sim-ghost"; g.style.width = r.width + "px"; g.style.left = (x - r.width / 2) + "px"; g.style.top = (y - r.height / 2) + "px";
-    document.body.appendChild(g); drag.ghost = g; drag.w = r.width; drag.h = r.height;
-    drag.chip.classList.add("dragging"); document.documentElement.classList.add("bk-sim-dragging");
-    if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {}
+    let g;
+    if (drag.table) {
+      const p = players()[drag.seat - 1] || {};
+      g = document.createElement("div"); g.className = "bk-sim-ghost bk-sim-ghost-seat";
+      g.innerHTML = `<i>${drag.seat}</i><b>${esc(first(p.name || ""))}</b>`;
+      document.body.appendChild(g);
+    } else { g = drag.el.cloneNode(true); g.className += " bk-sim-ghost"; g.style.width = drag.el.getBoundingClientRect().width + "px"; document.body.appendChild(g); }
+    const r = g.getBoundingClientRect(); drag.ghost = g; drag.w = r.width; drag.h = r.height; place(x, y);
+    drag.el.classList.add("bk-sim-held"); document.documentElement.classList.add("bk-sim-dragging");
+    if (drag.table) { const ring = document.createElement("span"); ring.className = "bk-sim-ring"; ring.setAttribute("aria-hidden", "true"); drag.el.appendChild(ring); }
+    if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) {}
   }
-  /** Moves the chip and lights up the seat under it. */
+  /** Puts the bubble just above the finger, so the finger doesn't hide it. */
+  function place(x, y) { drag.ghost.style.left = (x - drag.w / 2) + "px"; drag.ghost.style.top = (y - drag.h - (drag.touch ? 28 : 6)) + "px"; }
+  /** Moves the bubble and lights up the seat under it. */
   function move(e) {
     if (!drag || e.pointerId !== drag.id) return;
     if (!drag.live) {
-      const far = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6;
-      if (drag.touch) { if (far) { clearTimeout(drag.timer); drag = null; } return; }   // a touch that moves first is a scroll
-      if (!far) return;
-      begin(e.clientX, e.clientY);
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= 8) return;
+      if (drag.touch) { clearTimeout(drag.timer); drag = null; return; }   // a touch that moves before the hold is a scroll
+      begin(e.clientX, e.clientY);   // a mouse may also just drag
     }
     e.preventDefault();
-    drag.ghost.style.left = (e.clientX - drag.w / 2) + "px"; drag.ghost.style.top = (e.clientY - drag.h / 2) + "px";
+    place(e.clientX, e.clientY);
     const t = target(e.clientX, e.clientY);
-    document.querySelectorAll(".bk-sim-row.over").forEach(el => { if (el !== t) el.classList.remove("over"); });
-    if (t) t.classList.add("over");
+    document.querySelectorAll(".bk-sim-row.over, .bootkeh-seat-node.over").forEach(el => { if (el !== t) el.classList.remove("over"); });
+    if (t && seatAt(t) !== drag.seat) t.classList.add("over");
   }
-  /** The seat row under a point, if any. */
-  function target(x, y) { const el = document.elementFromPoint(x, y); return el && el.closest(".bk-sim-row[data-seat]"); }
-  /** Drops the chip on a seat (or puts it back). */
+  /** The seat (list row or seat at the table) under a point, if any. */
+  function target(x, y) { const el = document.elementFromPoint(x, y); return el && el.closest(".bk-sim-row[data-seat], .bootkeh-seat-node"); }
+  /** The seat number of a list row or a seat at the table. */
+  function seatAt(t) { return t.dataset && t.dataset.seat ? +t.dataset.seat : seatOf(t); }
+  /** Lets go: swaps with the seat under the finger (or puts it back). */
   function up(e) {
     if (!drag || (e && e.pointerId !== drag.id)) return;
     const d = drag; drag = null; clearTimeout(d.timer);
     if (!d.live) return;
-    d.ghost.remove(); d.chip.classList.remove("dragging"); document.documentElement.classList.remove("bk-sim-dragging");
-    document.querySelectorAll(".bk-sim-row.over").forEach(el => el.classList.remove("over"));
-    ui.dragged = true; setTimeout(() => { ui.dragged = false; }, 400);   // the click that follows a drag is not a tap
+    if (d.ghost) d.ghost.remove();
+    d.el.classList.remove("bk-sim-held"); d.el.querySelectorAll(".bk-sim-ring").forEach(r => r.remove()); document.documentElement.classList.remove("bk-sim-dragging");
+    document.querySelectorAll(".bk-sim-row.over, .bootkeh-seat-node.over").forEach(el => el.classList.remove("over"));
+    ui.dragged = true; setTimeout(() => { ui.dragged = false; }, 450);   // the click that follows a drag is not a tap
     const t = e && e.type === "pointerup" ? target(e.clientX, e.clientY) : null;
-    if (t) swap(d.kind, d.seat, +t.dataset.seat);
+    if (t) swap(d.kind, d.seat, seatAt(t));
   }
-  /** Stops the page from scrolling while a chip is being dragged by touch. */
+  /** Stops the page from scrolling while a seat is being dragged by touch. */
   function noScroll(e) { if (drag && drag.live) e.preventDefault(); }
   /** Listens for drags on the whole page once. */
   function listen() {
@@ -146,7 +162,7 @@
     document.addEventListener("pointerup", up);
     document.addEventListener("pointercancel", up);
     document.addEventListener("touchmove", noScroll, { passive: false });
-    document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest("[data-sim-drag]")) e.preventDefault(); });
+    document.addEventListener("contextmenu", e => { if (on() && e.target.closest && e.target.closest("[data-sim-drag], .bootkeh-seat-node")) e.preventDefault(); });
   }
 
   // ---------- writing and showing ----------
@@ -172,17 +188,31 @@
     if (!ov) { ov = document.createElement("div"); ov.id = "bkSimShow"; ov.className = "bk-sto-show bk-sim-show"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); document.body.appendChild(ov); }
     ov.innerHTML = `<div class="bk-sto-show-in" dir="${he() ? "rtl" : "ltr"}">
       <div class="bk-sto-show-top"><b>${p.seat}. ${esc(first(p.name))}</b>
-        <span class="bk-sim-show-btns">${text ? `<button type="button" class="bk-btn sm" aria-pressed="${withInfo}" onclick="window.BKSimple.info()">${withInfo ? tr("📝 הסתר את המידע", "📝 Hide the info") : tr("📝 הראה את המידע", "📝 Show the info")}</button>` : ""}
+        <span class="bk-sim-show-btns">${ui.edit ? `<button type="button" class="bk-btn sm pri" onclick="window.BKSimple.edit(false)">✓ ${tr("סיימתי לכתוב", "Done writing")}</button>`
+          : `<button type="button" class="bk-btn sm" onclick="window.BKSimple.edit(true)">✎ ${text ? tr("ערוך את הטקסט", "Edit the text") : tr("כתוב על הקלף", "Write on the card")}</button>${text ? `<button type="button" class="bk-btn sm" aria-pressed="${withInfo}" onclick="window.BKSimple.info()">${withInfo ? tr("📝 הסתר את המידע", "📝 Hide the info") : tr("📝 הראה את המידע", "📝 Show the info")}</button>` : ""}`}
         <button type="button" class="bk-btn sm" onclick="window.BKSimple.hide()">✕ ${tr("סגור", "Close")}</button></span></div>
-      ${window.BKCard ? window.BKCard.html({ role: r, seat: p.seat, name: p.name, alignment: al, info: withInfo ? text : "", lang: he() ? "he" : "en", boxTitle: withInfo ? tr("המידע שלך", "Your info") : "" })
+      ${window.BKCard ? window.BKCard.html({ role: r, seat: p.seat, name: p.name, alignment: al, info: withInfo && !ui.edit ? text : "", lang: he() ? "he" : "en", boxTitle: withInfo || ui.edit ? tr("המידע שלך", "Your info") : "" })
         : `<div class="bk-sto-show-text"><div class="ic">${r.icon || "🎭"}</div><h3>${esc(he() ? r.name_he : r.name_en)}</h3><p>${esc(withInfo ? text : (he() ? r.ability_he : r.ability_en))}</p></div>`}
     </div>`;
     ov.classList.add("on"); document.documentElement.classList.add("bk-sto-lock");
+    const img = ov.querySelector && ov.querySelector(".bk-pcard img"); if (!img) return;
+    if (ui.edit) {   // the text is written straight on the card: a box laid over the card's own info box
+      const box = document.createElement("div"); box.className = "bk-sim-cardedit"; img.replaceWith(box); box.appendChild(img);
+      const ta = document.createElement("textarea"); ta.className = "bk-sim-cardta"; ta.dir = he() ? "rtl" : "ltr"; ta.value = (S && S.notes[roleId]) || "";
+      ta.placeholder = tr("כתוב כאן את המידע של השחקן…", "Write the player's info here…"); ta.setAttribute("aria-label", tr("הטקסט שעל הקלף", "The text on the card"));
+      ta.oninput = () => type(roleId, ta.value);
+      box.appendChild(ta); ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
+    } else {   // a tap on the card's info box writes on it; a tap anywhere else opens it full screen
+      const zoom = img.onclick;
+      img.onclick = function (e) { const r = img.getBoundingClientRect(); if ((e.clientY - r.top) / r.height > 0.62) return edit(true); return zoom && zoom.call(img, e); };
+    }
   }
+  /** Turns writing straight on the shown card on or off (off draws the card again with the new text). */
+  function edit(onOff) { ui.edit = !!onOff; if (!onOff) ui.info = true; if (ui.showing) show(ui.showing); if (!onOff) render(); }
   /** Switches the shown card between the role alone and the role with the written info. */
   function info() { ui.info = !ui.info; if (ui.showing) show(ui.showing); }
   /** Closes the shown card. */
-  function hide() { const ov = document.getElementById("bkSimShow"); if (ov) { ov.classList.remove("on"); ov.innerHTML = ""; } ui.showing = null; ui.info = true; document.documentElement.classList.remove("bk-sto-lock"); }
+  function hide() { const ov = document.getElementById("bkSimShow"); if (ov) { ov.classList.remove("on"); ov.innerHTML = ""; } ui.showing = null; ui.info = true; ui.edit = false; document.documentElement.classList.remove("bk-sto-lock"); render(); }
   /** Copies a card's text. */
   function copy(roleId) { const t = ((S && S.notes[roleId]) || "").trim(); if (t && navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {}); }
   /** Clears every card's text (after asking). */
@@ -227,7 +257,7 @@
     const hint = picked ? (ui.sel.kind === "name"
         ? tr(`עכשיו הקש על שם אחר: ${first(picked.name)} יתחלף איתו במקום, והתפקידים יישארו בכיסאות.`, `Now tap another name: ${first(picked.name)} swaps seats with them, and the roles stay put.`)
         : tr(`עכשיו הקש על תפקיד אחר: שני התפקידים (והמידע שלהם) יתחלפו, והאנשים יישארו במקום.`, `Now tap another role: the two roles (and their info) swap, and the people stay put.`))
-      : tr("גרור שם כדי להחליף אנשים בין כיסאות. התפקידים נשארים בכיסאות שנבחרו להם. גרור תפקיד כדי להזיז את התפקיד עצמו. אפשר גם להקיש על אחד ואז על השני.", "Drag a name to swap people between seats; the roles stay in the seats chosen for them. Drag a role to move the role itself. You can also tap one and then the other.");
+      : tr("לחיצה ארוכה על שם או על כיסא במעגל מסמנת אותו, גוררים לכיסא אחר ועוזבים: האנשים מתחלפים והתפקידים נשארים בכיסאות. לחיצה ארוכה על תפקיד מזיזה את התפקיד עצמו. אפשר גם להקיש על אחד ואז על השני.", "Press and hold a name or a seat at the table to pick it up, drag it to another seat and let go: the people swap and the roles stay in their seats. Hold a role to move the role itself. You can also tap one and then the other.");
     box.innerHTML = `<div class="bk-lp bk-sim" dir="${he() ? "rtl" : "ltr"}">
       <div class="bk-lp-head"><div><small>🃏 ${tr("מצב פשוט", "Simple mode")}</small><b>${tr("סדר ישיבה ודמויות", "Seating and roles")}</b></div></div>
       <div class="bk-lp-stats"><span>${tr(`${players().length} שחקנים`, `${players().length} players`)}</span><span id="bkSimCount">${count()}</span></div>
@@ -252,7 +282,7 @@
     const deal = B().generateGame;   // in this mode a deal goes straight to the Game tab, with no player pages to send
     if (!deal._sim) { B().generateGame = function (autoSwitch) { if (autoSwitch !== false && on()) { deal.call(this, false); if (B().setTab) B().setTab("board"); render(); return; } return deal.apply(this, arguments); }; B().generateGame._sim = true; }
     const seatTap = B().seatTap;   // a tap on a seat at the table shows that player's card
-    if (seatTap && !seatTap._sim) { B().seatTap = function (playerId) { if (on() && !st().moveSeats) { const p = players().find(x => x.id === playerId); if (p) return show(rid(p)); } return seatTap.apply(this, arguments); }; B().seatTap._sim = true; }
+    if (seatTap && !seatTap._sim) { B().seatTap = function (playerId) { if (on() && ui.dragged) return; if (on() && !st().moveSeats) { const p = players().find(x => x.id === playerId); if (p) return show(rid(p)); } return seatTap.apply(this, arguments); }; B().seatTap._sim = true; }
     T.renderPicker();
     return true;
   }
@@ -264,5 +294,5 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 40)); else setTimeout(boot, 40);
 
-  window.BKSimple = { MODE, tap, swap, type, toggle, show, hide, info, copy, clearAll, restart, render, _S: () => S };
+  window.BKSimple = { MODE, tap, swap, type, toggle, show, hide, info, edit, copy, clearAll, restart, render, _S: () => S };
 })();
