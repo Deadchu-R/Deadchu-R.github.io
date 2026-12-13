@@ -224,12 +224,13 @@
     if (!m[seat]) { const r = Math.random; m[seat] = { talk: r(), aggr: r(), trust: r(), lie: r(), voice: Math.floor(r() * 3) }; }
     return m[seat];
   }
+  let ROOM = false;   // building a side-room talk (no speech-to-the-crowd openers there)
   // a line in one of several wordings, never the same wording twice in a row for that kind of line (variants are [he, en] pairs)
   function V(key, vars, seat) {
     const u = D.vU = D.vU || {}, used = u[key] = u[key] || [];
     let free = vars.map((_, i) => i).filter(i => !used.includes(i)); if (!free.length) { used.length = 0; free = vars.map((_, i) => i); }
     const i = rnd(free); used.push(i); let t = tr(vars[i][0], vars[i][1]);
-    if (seat != null && per(seat).voice === 2 && Math.random() < 0.3) t = tr(rnd(["חברים, ", "שמעו, ", "בשם המגדל, "]), rnd(["Friends, ", "Listen, ", "By the tower, "])) + t;   // the theatrical ones
+    if (seat != null && !ROOM && per(seat).voice === 2 && Math.random() < 0.3) t = tr(rnd(["חברים, ", "שמעו, ", "בשם המגדל, "]), rnd(["Friends, ", "Listen, ", "By the tower, "])) + t;   // the theatrical ones
     return t;
   }
   // the role a player says they are: good players their own (as they see it), evil players a bluff (the Demon gets roles not in play; a Minion guesses and may clash; a poor liar guesses more)
@@ -323,7 +324,9 @@
   }
   const want2 = (me, x) => evil(x) ? -1 : want(me, x);
   // the conversation in one room, line by line: [speaker, text, listener, private claim told]
-  function roomScript(r) {
+  function roomScript(r) { ROOM = true; try { return roomLines(r); } finally { ROOM = false; } }
+  // the lines of one side-room talk
+  function roomLines(r) {
     const [a, b, c] = r.members, L = [];
     if (r.kind === "evil") {
       const dem = evil(a) && ((truth(a) || {}).role || {}).type === "demon" ? a : b, min = dem === a ? b : a, tgt = frameOf(dem);
@@ -608,7 +611,7 @@
     const seats = (D.state.seats || []).slice().sort((a, b) => a.seat - b.seat), n = seats.length; if (!n) return "";
     const pos = {}; seats.forEach((s, i) => { pos[s.seat] = i; });
     const fresh = beat() * 4 * 1000, t0 = now(), roomOf = {};
-    const live = (D.rooms && D.rooms.day === D.state.day ? D.rooms.list : []).filter(r => r.lines.length && (r.q.length || t0 - r.lines[r.lines.length - 1].at < fresh));
+    const live = (D.rooms && D.rooms.day === D.state.day && ["day", "nominate"].includes(D.state.phase) ? D.rooms.list : []).filter(r => r.lines.length && (r.q.length || t0 - r.lines[r.lines.length - 1].at < fresh));
     live.forEach(r => r.members.forEach(m => { roomOf[m] = r.color; }));
     const lines = live.map(r => { const p = r.members.map(m => at(pos[m], n, 40)); if (p.length > 2) p.push(p[0]); return `<polyline points="${p.map(q => q.map(v => v.toFixed(1)).join(",")).join(" ")}" stroke="${r.color}" />`; }).join("");
     const bubs = Object.entries(D.bub || {}).filter(([, b]) => t0 - b.at < fresh).sort((a, b) => b[1].at - a[1].at).slice(0, 3).map(([s, b]) => {
@@ -625,7 +628,7 @@
     const chips = list.map(r => `<button type="button" class="bks-room${UI.room === r.id ? " on" : ""}" style="--rc:${r.color}" onclick="window.BKSim.openRoom('${r.id}')">${r.day !== D.state.day ? `<small>${tr("יום", "Day")} ${r.day}</small>` : ""}🚪 ${esc(r.members.map(nameOf).join(" · "))} <small>(${r.lines.length})</small></button>`).join("");
     const r = list.find(x => x.id === UI.room);
     const open = r ? `<div class="bks-roomv" style="--rc:${r.color}"><div class="bk-row"><b>🚪 ${esc(r.members.map(nameOf).join(" · "))}</b><button type="button" class="bk-btn sm" onclick="window.BKSim.openRoom('')">✕</button></div>
-      <ol>${r.lines.map(l => `<li><b>${esc(nameOf(l.seat))}:</b> ${esc(l.text)}</li>`).join("")}</ol>${r.q.length && r.day === D.state.day ? `<p>${tr("…עוד מדברים", "…still talking")}</p>` : ""}</div>` : "";
+      <ol>${r.lines.map(l => `<li><b>${esc(nameOf(l.seat))}:</b> ${esc(l.text)}</li>`).join("")}</ol>${r.q.length && r.day === D.state.day && ["day", "nominate"].includes(D.state.phase) ? `<p>${tr("…עוד מדברים", "…still talking")}</p>` : ""}</div>` : "";
     return `<div class="bks-rooms">${chips || `<small>${tr("עדיין אף אחד לא יצא לשיחה בצד", "Nobody has stepped aside yet")}</small>`}</div>${open}`;
   }
   // follow one player (their talks, rooms and log lines), or everyone
