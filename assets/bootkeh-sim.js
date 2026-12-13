@@ -205,6 +205,32 @@
   const GUARDS = ["monk", "tea_lady", "innkeeper", "exorcist", "pacifist", "professor", "grandmother", "sailor", "fool", "courtier"];
   const want = (me, x) => evil(x) ? 0 : 0.3 + 0.3 * noise(me, x) + (((truth(x) || {}).role || {}).type === "townsfolk" ? 0.2 : 0) + 1.5 * Math.max(0, clarity(x))   // whoever's info is working hurts evil most
     + (GUARDS.includes(((truth(x) || {}).role || {}).id) ? 0.35 : 0);   // and whoever keeps others alive or undoes evil's work (the town soon works out who that is)
+  // how much evil fears a role it has heard of (a public guess, a claim): a winning guess or a loaded shot first, spent once-only info last
+  const FEAR = { alsaahir: 1.6, slayer: 1.0, juggler: 0.9, fortune_teller: 0.9, savant: 0.8, empath: 0.8, dreamer: 0.7, monk: 0.7, tea_lady: 0.7, undertaker: 0.6, oracle: 0.6, innkeeper: 0.6, exorcist: 0.6,
+    flowergirl: 0.5, town_crier: 0.5, mathematician: 0.5, chambermaid: 0.5, seamstress: 0.4, artist: 0.4, mayor: 0.1, ravenkeeper: -0.2, sage: -0.3, soldier: -0.5 };
+  const ONCE = ["washerwoman", "librarian", "investigator", "chef", "clockmaker", "grandmother", "noble", "knight", "steward", "shugenja"];
+  // what a role is worth killing for, for this seat today (a spent shot or spent first-night info is worth little)
+  function fearOf(id, x) {
+    const day = D.state.day || 1, pb = (D.pub || {})[x];
+    if (id === "slayer") return pb && pb.spent ? 0.1 : 1.0;
+    if (id === "juggler") return day <= 1 ? 0.9 : 0.25;
+    if (ONCE.includes(id)) return day <= 1 ? 0.5 : 0.25;
+    if (FEAR[id] != null) return FEAR[id];
+    return infoRole(B().getRole(id)) ? 0.5 : 0.3;
+  }
+  // every role the table has heard a seat tie itself to (its public claim, a public guess or shot, a shield's counter-claim)
+  const tiedTo = x => [...new Set([said(x) ? claimOf(x) : null, ((D.pub || {})[x] || {}).role].filter(Boolean))];
+  // how many living players are publicly tied to a role (two "Alsaahirs" split the fear in half)
+  const tiedN = id => Math.max(1, (D.state.seats || []).filter(s => s.alive && tiedTo(s.seat).includes(id)).length);
+  // what evil has heard about a seat: the scariest role it is tied to, split between everyone who claims it
+  const heardFear = x => tiedTo(x).reduce((m, id) => Math.max(m, fearOf(id, x) / tiedN(id)), 0);
+  // an evil bot's wish to hit a good player tonight: what it can see working, plus what the table told it
+  const threat = (me, x) => want(me, x) + heardFear(x);
+  // the evil bot's pick: usually the biggest threat, now and then one of the next two (so it isn't perfectly predictable)
+  function evilPick(me, pref) {
+    const by = [...pref].sort((a, b) => threat(me, b) - threat(me, a));
+    return Math.random() < 0.65 ? by[0] : rnd(by.slice(0, 3));
+  }
   // the seat a bot would most like to nominate today (null = nobody worth it)
   function pickNom(me, pool) {
     let best = null, top = -1;
@@ -253,7 +279,8 @@
   // another player who claims the same role (one of the two is lying), or null
   function clashOf(seat) {
     if (!said(seat)) return null;
-    const c = claimOf(seat); return (D.state.seats || []).map(s => s.seat).find(x => x !== seat && said(x) && claimOf(x) === c) || null;
+    const c = claimOf(seat); if ((D.shieldRole || {})[c]) return null;   // two Alsaahirs on purpose: the table knows someone is covering
+    return (D.state.seats || []).map(s => s.seat).find(x => x !== seat && said(x) && claimOf(x) === c) || null;
   }
   // a player's latest info, in a few words, to quote
   function quoteOf(seat) {
@@ -380,7 +407,7 @@
   function checkCaught(s) {
     if (!said(s) || !D.heard) return;
     for (const [t, m] of Object.entries(D.heard)) {
-      const told = m[s]; if (told == null || told === claimOf(s) || evil(+t) || (D.caught || {})[s]) continue;
+      const told = m[s]; if (told == null || told === claimOf(s) || evil(+t) || (D.caught || {})[s] || (D.shield || {})[s]) continue;
       (D.caught = D.caught || {})[s] = { by: +t, priv: told, day: D.state.day || 1 };
       const q = D.talkQ; if (q) q.lines.unshift([+t, V("catch", [[`רגע. ${nameOf(s)} אמר לי בשקט שהוא ${roleName(told)}, ועכשיו מול כולם הוא ${roleName(claimOf(s))}?`, `Wait. ${nameOf(s)} told me privately they're the ${roleName(told)}, and now to everyone they're the ${roleName(claimOf(s))}?`], [`${nameOf(s)}, לי אמרת ${roleName(told)}. אז מה אתה באמת?`, `${nameOf(s)}, you told me ${roleName(told)}. So which is it?`]], +t)]);
       return;
@@ -390,7 +417,14 @@
   function dayTalk(st) {
     const day = st.day || 1, seats = st.seats || [], up = seats.filter(s => s.alive).map(s => s.seat), all = seats.map(s => s.seat), lines = [];
     const sd = D.said = D.said || {}, spotted = D.spotted = D.spotted || {};
-    for (const s of up) if (!sd[s] && Math.random() < (evil(s) ? (day === 1 ? 0.7 : 1) : (day === 1 ? 0.35 + 0.5 * per(s).talk : 0.9))) { sd[s] = day; lines.push([s, claimLine(s), "claim"]); }
+    for (const s of up) {   // a friend the Alsaahir confided in may claim the Alsaahir in its place, to draw the Demon away (at most two such shields)
+      const told = (D.heard || {})[s] || {}, sa = Object.keys(told).map(Number).find(x => told[x] === "alsaahir" && x !== s && up.includes(x));
+      const bait = sa == null && !infoRole(B().getRole(shownId(s))) && (B()._state.poolIds || []).includes("alsaahir") && Math.random() < 0.04 + 0.06 * per(s).lie;   // or a quiet role bluffs it on its own, as bait
+      if ((sa == null && !bait) || sd[s] || evil(s) || shownId(s) === "alsaahir" || (D.shield || {})[s] || Object.keys(D.shield || {}).length >= 2 || (sa != null && Math.random() > 0.35 + 0.3 * per(s).lie)) continue;
+      (D.shield = D.shield || {})[s] = day; (D.claims = D.claims || {})[s] = "alsaahir"; (D.shieldRole = D.shieldRole || {}).alsaahir = day; sd[s] = day;
+      lines.push([s, V("shieldC", [[`אני אל-סאהיר. עוד לא ניחשתי, אני אוסף מידע.`, `I'm the Alsaahir. I haven't guessed yet, I'm gathering info.`], [`בואו נשים את זה על השולחן: אני אל-סאהיר. מחר אולי אנחש.`, `Let's put it on the table: I'm the Alsaahir. I might guess tomorrow.`]], s), "claim"]);
+    }
+    for (const s of up) if (!sd[s] && !(shownId(s) === "alsaahir" && !(D.pub || {})[s]) && Math.random() < (evil(s) ? (day === 1 ? 0.7 : 1) : (day === 1 ? 0.35 + 0.5 * per(s).talk : 0.9))) { sd[s] = day; lines.push([s, claimLine(s), "claim"]); }
     for (const s of all) { const c = clashOf(s); if (!c) continue; const k = [s, c].sort().join("_"); if (spotted[k]) continue; spotted[k] = day;
       const by = rnd(up.filter(x => x !== s && x !== c && !evil(x))) || rnd(up.filter(x => x !== s && x !== c)); if (by == null) continue;
       lines.push([by, V("spot", [[`רגע — ${nameOf(s)} ו־${nameOf(c)} טוענים שניהם להיות ${roleName(claimOf(s))}. אחד מהם משקר.`, `Wait — ${nameOf(s)} and ${nameOf(c)} both claim ${roleName(claimOf(s))}. One of them is lying.`], [`שימו לב: שני ${roleName(claimOf(s))} — ${nameOf(s)} ו־${nameOf(c)}. אחד מהם לא מי שהוא אומר.`, `Note: two ${roleName(claimOf(s))}s — ${nameOf(s)} and ${nameOf(c)}. One isn't who they say.`]], by)]); }
@@ -440,6 +474,30 @@
   // when the current step started (to move it on after a few seconds)
   function since(key) { if (mark.key !== key) mark = { key, at: now() }; return (now() - mark.at) / 1000; }
   // one move of every bot (several times a second)
+  // the Alsaahir's public guess: its top suspects, but only when they stand clearly apart (or few are left); otherwise it waits
+  function sahirGuess(me, n, living) {
+    const by = living.filter(x => x !== me).sort((a, b) => view(me, b) - view(me, a));
+    if (!n || by.length < n) return [];
+    const gap = view(me, by[n - 1]) - (by[n] != null ? view(me, by[n]) : 0), day = D.state.day || 1;
+    return gap > 0.2 || (living.length <= 5 && gap > 0.05) || (day >= 3 && gap > 0.12) ? by.slice(0, n) : [];
+  }
+  // after the Alsaahir guesses, a good player or two who haven't said their role yet claim it too and guess as well, so the Demon can't tell who to kill
+  function shields(real, n, living) {
+    const day = D.state.day || 1, sh = D.shield = D.shield || {}, q = D.talkQ;
+    let mine = Object.keys(sh).map(Number).filter(x => living.includes(x));
+    if (!mine.length) {
+      mine = living.filter(x => x !== real && !evil(x) && !said(x) && shownId(x) !== "alsaahir" && Math.random() < 0.45 + 0.35 * per(x).lie).slice(0, 2);
+      for (const x of mine) { sh[x] = day; (D.claims = D.claims || {})[x] = "alsaahir"; (D.said = D.said || {})[x] = day; }
+      if (mine.length) (D.shieldRole = D.shieldRole || {}).alsaahir = day;
+    }
+    for (const x of mine) {
+      if (((D.pub || {})[x] || {}).day === day) continue;
+      (D.pub = D.pub || {})[x] = { role: "alsaahir", day, shield: true };
+      const tg = living.filter(y => y !== x && y !== real).sort((a, b) => view(x, b) - view(x, a)).slice(0, n);   // its own best guess, never the player it covers
+      const line = V("shield", [[`🔮 גם אני מנחש בפומבי: ${tg.map(nameOf).join(", ")}. כן, גם אני אלסאהיר — תנחשו מי מאיתנו באמת.`, `🔮 I'm guessing too: ${tg.map(nameOf).join(", ")}. Yes, I'm the Alsaahir as well — work out which of us is real.`], [`🔮 הניחוש שלי: ${tg.map(nameOf).join(", ")}. אני האלסאהיר, לא ${nameOf(real)}.`, `🔮 My guess: ${tg.map(nameOf).join(", ")}. I'm the Alsaahir, not ${nameOf(real)}.`]], x);
+      if (q && q.day === day) q.lines.unshift([x, line, "shield"]); else log("💬", `${nameOf(x)}: ${line}`, [x]);
+    }
+  }
   function botTick() {
     if (!on() || !D || dead || !AU()) return;
     const a = AU()._S && AU()._S(); if (a && a.paused) return;
@@ -461,18 +519,27 @@
         const tried = (D.tried = D.tried || {})[me] = D.tried[me] || [];   // an evil bot doesn't keep hitting a player who didn't die (a Soldier)
         for (let i = 0; i < n && pool.length; i++) {
           const good = pool.filter(s => !evil(s)), fresh = good.filter(s => !tried.includes(s));
-          let pref = evil(me) ? (fresh.length ? fresh : good) : pool;
-          if (!evil(me) && pool.length > 2 && Math.random() < 0.7) {   // a good bot checks the players it suspects, and protects the ones it trusts
-            const guard = /מוגן|להגן|protect|safe/i.test(w.text || ""), by = [...pool].sort((a, b) => view(me, b) - view(me, a));
+          let pref = evil(me) ? (fresh.length ? fresh : good) : pool, pick = null;
+          const guard = /מוגן|להגן|protect|safe/i.test(w.text || "");
+          if (evil(me) && pref.length) pick = evilPick(me, pref);   // evil hits whoever scares it most (a public Alsaahir, a loaded Slayer)
+          else if (guard && !w.self && Math.random() < 0.6) {   // a protector covers a player the town needs alive, once they're out in the open
+            const out = pool.filter(y => (said(y) || (D.pub || {})[y]) && heardFear(y) >= 0.5 && view(me, y) < 0.5).sort((a, b) => view(me, a) - view(me, b));
+            if (out.length) pick = out[0];
+          }
+          if (pick == null && !evil(me) && pool.length > 2 && Math.random() < 0.7) {   // a good bot checks the players it suspects, and protects the ones it trusts
+            const by = [...pool].sort((a, b) => view(me, b) - view(me, a));
             pref = guard ? by.slice(-2) : by.slice(0, 2);
           }
-          const x = rnd(pref.length ? pref : pool);
+          const x = pick != null ? pick : rnd(pref.length ? pref : pool);
           targets.push(x); pool = pool.filter(y => y !== x); if (evil(me)) tried.push(x);
         }
+        const kind = (String(w.id || "").match(/_([a-z]+)\d+$/) || [])[1];
+        if (kind === "alsaahir") targets.splice(0, targets.length, ...sahirGuess(me, +w.n || 0, living));   // only a guess it is sure of
         const ids = (B()._state.poolIds || []).filter(id => !w.kinds || w.kinds.includes((B().getRole(id) || {}).type)), roles = [];
         for (let i = 0; i < (w.once && !targets.length ? 0 : Math.max(0, +w.r || 0)); i++) roles.push(rnd(ids));
         if (w.bot && w.bot.role) roles.splice(0, roles.length, chance(w.bot.p || 0.5) ? w.bot.role : rnd(ids));   // a public claim: usually the one the rules want
         d.act = { wake: w.id, targets, roles, at: now() }; changed = true;
+        if (targets.length && (kind === "alsaahir" || kind === "juggler")) { (D.pub = D.pub || {})[me] = { role: kind, day: st.day || 1 }; if (kind === "alsaahir") shields(me, targets.length, living); }
         const rn = roles.map(id => { const r = B().getRole(id); return r ? (he() ? r.name_he : r.name_en) : id; });
         log("🎯", targets.length || rn.length ? tr(`${nameOf(me)} בחר: ${[...targets.map(nameOf), ...rn].join(", ")}`, `${nameOf(me)} chose: ${[...targets.map(nameOf), ...rn].join(", ")}`) : tr(`${nameOf(me)} ויתר`, `${nameOf(me)} passed`));
       }
@@ -486,9 +553,10 @@
         const id = shownId(s.seat), d = pg(keyOf(s.seat)); if (!d || d.spent || d.act && d.act.kind === "day" && d.act.at > now() - 60e3) continue;
         const ok = (id === "slayer" && s.alive) || (id === "psychopath" && s.alive) || (id === "klutz" && !s.alive);
         if (!ok || !chance(0.04)) continue;
-        const pool = living.filter(x => x !== s.seat), aim = id === "klutz" && !evil(s.seat) ? { on: [...pool].sort((a, b) => view(s.seat, a) - view(s.seat, b))[0] } : pickNom(s.seat, pool), pref = evil(s.seat) ? pool.filter(x => !evil(x)) : pool, t = aim && Math.random() < 0.7 ? aim.on : rnd(pref.length ? pref : pool);
+        const pool = living.filter(x => x !== s.seat), aim = id === "psychopath" && evil(s.seat) ? { on: evilPick(s.seat, pool.filter(x => !evil(x)).length ? pool.filter(x => !evil(x)) : pool) } : id === "klutz" && !evil(s.seat) ? { on: [...pool].sort((a, b) => view(s.seat, a) - view(s.seat, b))[0] } : pickNom(s.seat, pool), pref = evil(s.seat) ? pool.filter(x => !evil(x)) : pool, t = aim && Math.random() < 0.7 ? aim.on : rnd(pref.length ? pref : pool);
         if (t == null) continue;
         d.act = { wake: null, kind: "day", targets: [t], roles: [], at: now() }; changed = true;
+        if (id === "slayer") (D.pub = D.pub || {})[s.seat] = { role: "slayer", day: st.day || 1, spent: true };   // everyone saw the shot
         log("⚔️", tr(`${nameOf(s.seat)} משתמש ביכולת היום על ${nameOf(t)}`, `${nameOf(s.seat)} uses a day ability on ${nameOf(t)}`));
       }
       const tq = talkStep(st, seats);
