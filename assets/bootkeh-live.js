@@ -158,8 +158,8 @@
     ST.gid = g.gameId; ST.game = null; ST.players = {}; ST.taken = {}; ST.draft = {};
     try {
       [ST.unGame, ST.unPlayers, ST.unTaken].forEach(u => u && u());
-      ST.unGame = await C().watchGame(g.gameId, s => { ST.game = s; render(); });
-      ST.unPlayers = await C().watchPlayers(g.gameId, ps => { ST.players = ps; render(); processActs(); talkRelay(); });
+      ST.unGame = await C().watchGame(g.gameId, s => { ST.game = s; render(); storyGame(); });
+      ST.unPlayers = await C().watchPlayers(g.gameId, ps => { ST.players = ps; render(); processActs(); talkRelay(); if (window.BKStory) try { window.BKStory.observePlayers(ST.gid, ps, ST.game); } catch (e) { console.warn(e); } });
       ST.unTaken = await C().watchTaken(g.gameId, t => {
         const before = Object.keys(ST.taken).length; ST.taken = t; render(); redrawGroup();
         const n = players().length, now = Object.keys(t).length;
@@ -167,6 +167,9 @@
       });
     } catch (e) { console.warn(e); }
   }
+
+  // record what happened for the end-of-game summary (assets/bootkeh-story.js)
+  function storyGame() { if (window.BKStory && ST.gid && ST.game) try { window.BKStory.observeGame(ST.gid, ST.game, players()); } catch (e) { console.warn(e); } }
 
   // Right after "Deal roles": make the private pages, start listening, and open "send to everyone".
   async function startFlow() {
@@ -404,7 +407,15 @@
     const reveal = players().map(p => ({ seat: p.seat, name: p.name, role: p.role.id, icon: p.role.icon, he: p.role.name_he, en: p.role.name_en, align: p.alignment }));
     // an accusation still open when the game ends (a death by day, the Klutz…) is closed with it
     const nomOpen = ST.game && ST.game.nom && ST.game.nom.open;
-    await C().setState(ST.gid, Object.assign({ phase: "end", winner: team, reveal, notice: notice((team === "good" ? tr("🏆 הטובים ניצחו! ", "🏆 Good wins! ") : tr("😈 הרעים ניצחו! ", "😈 Evil wins! ")) + why) }, nomOpen ? { nom: Object.assign({}, ST.game.nom, { open: false }) } : {}));
+    // the summary for the "game over" pages: who was who, the roles, night by night (assets/bootkeh-story.js)
+    let summary = null;
+    if (window.BKStory) try {
+      storyGame();
+      const nb = window.BKAuto && window.BKAuto.owns && window.BKAuto.owns() && window.BKAuto._S ? (window.BKAuto._S() || {}).log : null;
+      summary = window.BKStory.build(ST.gid, team, why, ST.players, nb);
+    } catch (e) { console.warn("summary", e); }
+    await C().setState(ST.gid, Object.assign({ phase: "end", winner: team, reveal, notice: notice((team === "good" ? tr("🏆 הטובים ניצחו! ", "🏆 Good wins! ") : tr("😈 הרעים ניצחו! ", "😈 Evil wins! ")) + why) }, summary ? { summary } : {}, nomOpen ? { nom: Object.assign({}, ST.game.nom, { open: false }) } : {}));
+    if (summary && C().keepUntil) C().keepUntil(ST.gid, summary.until).catch(e => console.warn("keepUntil", e));   // the game stays readable for a few hours after the end
     ST.win = null;
   }
 
@@ -956,7 +967,7 @@
       <div class="bk-lp-head"><div><small>${tr("המשחק בשידור חי", "Live game")}</small><b>${esc(phaseName(st, he()))}</b></div>
         <div class="bk-lp-stats"><span>${alive.length}/${seats.length} ${tr("חיים", "alive")}</span><span>${joined}/${total} ${tr("מחוברים", "joined")}</span></div></div>
       ${winHTML()}
-      ${st.phase === "end" ? `<div class="bk-win ${st.winner}"><b>${st.winner === "good" ? tr("🏆 הטובים ניצחו", "🏆 Good won") : tr("😈 הרעים ניצחו", "😈 Evil won")}</b><span>${tr("כל התפקידים נחשפו בטלפונים של השחקנים.", "All roles are now revealed on the players' phones.")}</span></div>` : stepsHTML(st)}
+      ${st.phase === "end" ? `<div class="bk-win ${st.winner}"><b>${st.winner === "good" ? tr("🏆 הטובים ניצחו", "🏆 Good won") : tr("😈 הרעים ניצחו", "😈 Evil won")}</b><span>${tr("כל התפקידים נחשפו בטלפונים של השחקנים.", "All roles are now revealed on the players' phones.")}</span></div>${st.summary && window.BKStory ? `<section class="bk-lp-sec bks-st">${window.BKStory.html(st.summary, he())}</section>` : ""}` : stepsHTML(st)}
       ${st.phase === "end" ? "" : body}
       ${timesHTML()}
       ${st.phase !== "night" ? infoEditorHTML(st) : ""}
@@ -1195,6 +1206,14 @@
       <p class="bkp-hint">📝 ${T("ההערות נשמרות רק בטלפון שלך — אף אחד אחר לא רואה אותן.", "Notes are kept only on your phone — nobody else sees them.")}</p></section>`;
   }
 
+  // the page a player sees after the game, once their private page is gone (or from the group link): the summary only
+  function summaryPage(s) {
+    const isHe = s.lang !== "en", T = (h, e) => isHe ? h : e;
+    document.documentElement.setAttribute("dir", isHe ? "rtl" : "ltr");
+    document.title = `${T("סיכום המשחק", "Game summary")} · ${s.title || "Bootkeh"}`;
+    return `<header class="bkp-top"><div><small>${esc(s.title || "")}</small><b>${T("סיכום המשחק", "Game summary")}</b></div></header>
+      <section class="bkp-card bkp-end-card ${esc(s.winner || "")}">${window.BKStory.html(s.summary, isHe, { winner: true })}</section>`;
+  }
   function renderPlayer() {
     const root = document.getElementById("bkPlayerApp"); if (!root) return;
     // keep the cursor where it was (typing a note or a defence while the game updates)
@@ -1205,6 +1224,7 @@
   function drawPlayer(root) {
     const d = PL.me, s = PL.game, isHe = d ? d.lang !== "en" : true, T = (h, e) => isHe ? h : e;
     document.documentElement.setAttribute("dir", isHe ? "rtl" : "ltr");
+    if (!d && PL.game && PL.game.phase === "end" && PL.game.summary && window.BKStory) { root.innerHTML = summaryPage(PL.game); return; }
     if (!d) {
       root.innerHTML = `<div class="bkp-end"><div class="bkp-candle">🕯️</div><h2>${PL.gone === "offline" ? T("אין חיבור", "Offline") : T("המשחק הסתיים", "This game has ended")}</h2>
         <p>${T("הדף הזה היה זמני ונמחק. תודה ששיחקת!", "This page was temporary and has been removed. Thanks for playing!")}</p></div>`;
@@ -1230,7 +1250,7 @@
       ${window.BKTalk ? window.BKTalk.playerHtml(d, s, isHe) : window.BKBots ? window.BKBots.talkHtml(s, isHe) : ""}
       ${s && s.today && s.today.block && ["day", "nominate"].includes(s.phase) ? `<div class="bkp-block">⚖️ ${s.today.block.seat ? T(`על הגרדום: <b>${esc(s.today.block.name)}</b> · ${s.today.block.votes} קולות`, `On the block: <b>${esc(s.today.block.name)}</b> · ${s.today.block.votes} votes`) : T(`תיקו על ${s.today.block.votes} — אף אחד לא על הגרדום`, `Tie at ${s.today.block.votes} — nobody on the block`)}</div>` : ""}
       ${s && s.phase === "end" ? `<section class="bkp-card bkp-end-card ${esc(s.winner || "")}"><h2>${s.winner === "good" ? T("🏆 הטובים ניצחו!", "🏆 Good wins!") : T("😈 הרעים ניצחו!", "😈 Evil wins!")}</h2>
-        <h3>${T("מי היה מי", "Who was who")}</h3><div class="bkp-reveal-list">${(s.reveal || []).map(x => `<div class="${esc(x.align)}"><i>${x.seat}</i><span>${x.icon || ""}</span><b>${esc(String(x.name).split(" / ")[0])}</b><small>${esc(isHe ? x.he : x.en)}</small></div>`).join("")}</div></section>` : ""}
+        ${s.summary && window.BKStory ? window.BKStory.html(s.summary, isHe) : `<h3>${T("מי היה מי", "Who was who")}</h3><div class="bkp-reveal-list">${(s.reveal || []).map(x => `<div class="${esc(x.align)}"><i>${x.seat}</i><span>${x.icon || ""}</span><b>${esc(String(x.name).split(" / ")[0])}</b><small>${esc(isHe ? x.he : x.en)}</small></div>`).join("")}</div>`}</section>` : ""}
 
       ${nom && (nom.open || nom.result) ? `<section class="bkp-card bkp-nom${nom.open ? " open" : ""}">
         <div class="bkp-nom-who"><span>${esc(nom.byName)}</span><i>${T("מאשים את", "accuses")}</i><b>${esc(nom.onName)}</b></div>
@@ -1405,6 +1425,7 @@
     const s = LB.game, isHe = s ? s.lang !== "en" : true, T = (h, e) => isHe ? h : e;
     document.documentElement.setAttribute("dir", isHe ? "rtl" : "ltr");
     if (!s) { root.innerHTML = `<div class="bkp-end"><div class="bkp-candle">🕯️</div><h2>${T("המשחק הסתיים", "This game has ended")}</h2><p>${T("הקישור כבר לא פעיל.", "This link is no longer active.")}</p></div>`; return; }
+    if (s.phase === "end" && s.summary && window.BKStory) { root.innerHTML = summaryPage(s); return; }   // the game is over: the group link shows what happened
     const free = (s.seats || []).filter(x => !LB.taken[x.seat]).length;
     document.title = `${T("מי אתה?", "Who are you?")} · ${s.title || "Bootkeh"}`;
     root.innerHTML = `<header class="bkp-top"><div><small>${esc(s.title || "")}</small><b>${T("מי אתה?", "Who are you?")}</b></div>
