@@ -146,6 +146,38 @@
     def: [["אני טוב, ויש לי מידע שיוכיח את זה מחר.", "I'm good, and my info will prove it tomorrow."], ["אם תוציאו אותי להורג תאבדו מידע חשוב.", "Execute me and you lose important info."], ["תבדקו את מי שהאשים אותי.", "Look at whoever nominated me."], ["אני מוכן לחשוף את התפקיד שלי.", "I'm ready to reveal my role."]]
   };
   const say = k => { const x = rnd(SAY[k]); return he() ? x[0] : x[1]; };
+  // ---- what a bot believes (bots don't read the info text; each good bot gets a hunch that fits its info) ----
+  // a fixed random number per pair, so a bot's hunch about a player stays the same all game
+  function noise(a, b) { const h = D.hunch = D.hunch || {}, k = a + "_" + b; if (h[k] == null) h[k] = Math.random(); return h[k]; }
+  // is the Vortox alive (every townsfolk's info is false)?
+  const vortoxOn = () => (B()._state.players || []).some(p => p.role && p.role.id === "vortox" && ((D.state.seats || []).find(s => s.seat === p.seat) || {}).alive !== false);
+  // could the script hold a Vortox (good players know the script, so they push for an execution every day)?
+  const vortoxScript = () => (B()._state.poolIds || []).includes("vortox");
+  // how clearly a good bot sees: info roles clearer each day; drunk, poisoned or fooled by the Vortox = misled (below 0)
+  function clarity(me) {
+    const p = truth(me); if (!p) return 0;
+    const pk = (AU().peek && AU().peek()) || { sick: [] }, day = (D.state.day || 1), type = (p.role || {}).type;
+    let c = Math.min(0.3, (type === "townsfolk" ? 0.06 : 0.02) + 0.05 * day);
+    if (p.isDrunk || (pk.sick || []).includes(me) || p.thinks) c = -0.6 * c;
+    else if (type === "townsfolk" && vortoxOn()) c = -0.2 * c;   // under the Vortox the town soon learns to doubt its info
+    return c;
+  }
+  // how much a bot suspects a seat, 0 to 1 (good: the truth seen through its clarity; the Recluse looks evil, the Spy looks good)
+  function sus(me, x) {
+    if (me === x) return 0;
+    const id = (truth(x) || {}).role ? truth(x).role.id : "", bad = evil(x) ? (id === "spy" ? 0.4 : 1) : (id === "recluse" ? 0.5 : -0.5);
+    const town = 0.75 * noise("town", x) + 0.25 * noise("town" + (D.state.day || 1), x);   // what the whole town thinks (evil bluffs land on everyone)
+    const bluff = evil(x) ? 0.05 : 0;   // evil players bluff a safe role, so they look a little better than they are
+    return Math.max(0, Math.min(1, 0.25 + 0.3 * town + 0.2 * noise(me, x) + clarity(me) * bad - bluff));
+  }
+  // an evil bot's wish to see a good player die: info roles first (they hurt evil most)
+  const want = (me, x) => evil(x) ? 0 : 0.4 + 0.4 * noise(me, x) + (((truth(x) || {}).role || {}).type === "townsfolk" ? 0.2 : 0);
+  // the seat a bot would most like to nominate today (null = nobody worth it)
+  function pickNom(me, pool) {
+    let best = null, top = -1;
+    for (const x of pool) { if (x === me) continue; const v = evil(me) ? want(me, x) : sus(me, x); if (v > top) { top = v; best = x; } }
+    return best == null ? null : { on: best, v: top };
+  }
   // how fast the simulation runs (1, 2 or 4)
   const speed = () => { const f = flag(); return f && [1, 2, 4].includes(f.speed) ? f.speed : 2; };
   // seconds the bots wait before moving the day / the speeches / the evening on
@@ -175,7 +207,13 @@
         const n = w.once && Math.random() < 0.3 ? 0 : Math.max(0, +w.n || 0), targets = [];
         const tried = (D.tried = D.tried || {})[me] = D.tried[me] || [];   // an evil bot doesn't keep hitting a player who didn't die (a Soldier)
         for (let i = 0; i < n && pool.length; i++) {
-          const good = pool.filter(s => !evil(s)), fresh = good.filter(s => !tried.includes(s)), pref = evil(me) ? (fresh.length ? fresh : good) : pool, x = rnd(pref.length ? pref : pool);
+          const good = pool.filter(s => !evil(s)), fresh = good.filter(s => !tried.includes(s));
+          let pref = evil(me) ? (fresh.length ? fresh : good) : pool;
+          if (!evil(me) && pool.length > 2 && Math.random() < 0.7) {   // a good bot checks the players it suspects, and protects the ones it trusts
+            const guard = /מוגן|להגן|protect|safe/i.test(w.text || ""), by = [...pool].sort((a, b) => sus(me, b) - sus(me, a));
+            pref = guard ? by.slice(-2) : by.slice(0, 2);
+          }
+          const x = rnd(pref.length ? pref : pool);
           targets.push(x); pool = pool.filter(y => y !== x); if (evil(me)) tried.push(x);
         }
         const ids = (B()._state.poolIds || []).filter(id => !w.kinds || w.kinds.includes((B().getRole(id) || {}).type)), roles = [];
@@ -195,7 +233,7 @@
         const id = shownId(s.seat), d = pg(keyOf(s.seat)); if (!d || d.spent || d.act && d.act.kind === "day" && d.act.at > now() - 60e3) continue;
         const ok = (id === "slayer" && s.alive) || (id === "psychopath" && s.alive) || (id === "klutz" && !s.alive);
         if (!ok || !chance(0.04)) continue;
-        const pool = living.filter(x => x !== s.seat), pref = evil(s.seat) ? pool.filter(x => !evil(x)) : pool, t = rnd(pref.length ? pref : pool);
+        const pool = living.filter(x => x !== s.seat), aim = id === "klutz" && !evil(s.seat) ? { on: [...pool].sort((a, b) => sus(s.seat, a) - sus(s.seat, b))[0] } : pickNom(s.seat, pool), pref = evil(s.seat) ? pool.filter(x => !evil(x)) : pool, t = aim && Math.random() < 0.7 ? aim.on : rnd(pref.length ? pref : pool);
         if (t == null) continue;
         d.act = { wake: null, kind: "day", targets: [t], roles: [], at: now() }; changed = true;
         log("⚔️", tr(`${nameOf(s.seat)} משתמש ביכולת היום על ${nameOf(t)}`, `${nameOf(s.seat)} uses a day ability on ${nameOf(t)}`));
@@ -212,20 +250,52 @@
       } else if (nom && nom.open && nom.stage === "vote") {
         for (const s of seats) {
           const d = pg(keyOf(s.seat)); if (!d || !(s.alive || s.ghost) || (d.vote && d.vote.nom === nom.id) || !chance(0.35)) continue;
-          const onEvil = evil(nom.on), p = !s.alive ? 0.3 : evil(s.seat) ? (onEvil ? 0.1 : 0.8) : (s.seat === nom.on ? 0 : onEvil ? 0.75 : 0.45);   // good bots half-guess from their info
-          const v = Math.random() < p ? "yes" : "no";
+          const v = voteOf(s, nom, st) ? "yes" : "no";
           d.vote = { nom: nom.id, v, at: now() }; changed = true;
           log(v === "yes" ? "✋" : "✖️", tr(`${nameOf(s.seat)} הצביע ${v === "yes" ? "בעד" : "נגד"}`, `${nameOf(s.seat)} voted ${v}`));
         }
-      } else if (noms < 2 && chance(0.15)) {   // a nomination of a living player (evil names good players; good ones sometimes guess right)
-        const by = living.filter(s => !(today.by || {})[s]), onOk = living.filter(s => !(today.on || {})[s]);
-        const b = rnd(by); if (b != null) {
-          const pool = onOk.filter(x => x !== b), bad = pool.filter(x => evil(x)), pref = evil(b) ? pool.filter(x => !evil(x)) : (bad.length && Math.random() < 0.35 ? bad : pool), t = rnd(pref.length ? pref : pool);
-          if (t != null) { pg(keyOf(b)).act = { wake: null, kind: "nom", targets: [t], roles: [], at: now() }; changed = true; }
-        }
-      } else if (noms >= 2 && !(nom && nom.open) && since("eve" + st.day + "_" + noms) > beat()) { mark.key = ""; AU().skip(); }
+      } else if (!(nom && nom.open) && D.nomDone !== st.day + "_" + noms && chance(0.15)) {   // the next nomination, or the end of the day
+        const nx = nextNom(st, living, today, noms); D.nomDone = st.day + "_" + noms;
+        if (nx) { pg(keyOf(nx.by)).act = { wake: null, kind: "nom", targets: [nx.on], roles: [], at: now() }; changed = true; }
+        else D.dayOver = st.day;
+      } else if (D.dayOver === st.day && !(nom && nom.open) && since("eve" + st.day + "_" + noms) > beat()) { mark.key = ""; AU().skip(); }
     }
     if (changed) fire("players");
+  }
+  // a bot's vote on the open nomination: good bots vote by their hunch, harder when no one is on the block yet;
+  // evil bots vote good players out and keep their own team alive (now and then they vote on a teammate to look good)
+  function voteOf(s, nom, st) {
+    const me = s.seat, on = nom.on, alive = (st.seats || []).filter(x => x.alive).length, b = (st.today || {}).block, top = b && b.seat ? b.votes : 0;
+    const need = Math.max(Math.ceil(alive / 2), top + 1), sofar = Object.values(D.p).filter(d => d.vote && d.vote.nom === nom.id && d.vote.v === "yes").length;
+    if (me === on) return evil(me) ? false : Math.random() < 0.05;
+    if (evil(me)) {
+      if (evil(on)) return Math.random() < ((truth(on) || {}).role.type === "demon" ? 0.03 : 0.12);
+      const rush = vortoxOn() ? 0.3 : (alive <= 4 ? 0.85 : 0.55);   // with the Vortox alive, no execution wins for evil; votes give evil away, so not every time
+      return Math.random() < (s.alive ? rush : rush * 0.6);
+    }
+    const mine = sus(me, on), mayorEnd = alive === 3 && (B()._state.players || []).some(p => p.role.id === "mayor" && ((st.seats || []).find(x => x.seat === p.seat) || {}).alive !== false);
+    let thr = 0.55;
+    if (!(b && b.seat)) thr -= vortoxScript() ? 0.2 : 0.08;   // nobody on the block yet: lean toward executing someone today
+    else thr = Math.max(thr, sus(me, b.seat) + 0.05);         // someone is already on the block: vote only for a stronger suspect
+    if (alive <= 4 && !(b && b.seat)) thr -= 0.1;   // few left: a day without an execution hands the night to the Demon
+    const tw = (AU().peek && AU().peek().twin) || null; if (tw && +tw.g === +on) thr += 0.2;   // the good twin claims openly and usually argues the town out of it
+    if (mayorEnd) thr += 0.3;                                 // 3 left with a Mayor: no execution can win for good
+    if (!s.alive) thr += sofar >= need - 1 ? -0.05 : 0.15;    // a ghost vote is spent once, so only when it matters
+    return mine + (Math.random() - 0.5) * 0.12 >= thr;
+  }
+  // who nominates next and whom (null = the day ends): until someone is on the block, the town keeps nominating
+  // the strongest suspect; once someone is there, another nomination comes only for a clearly stronger suspect
+  function nextNom(st, living, today, noms) {
+    const by = living.filter(s => !(today.by || {})[s]), onOk = living.filter(s => !(today.on || {})[s]), b = today.block, cap = Math.min(5, living.length - 1);
+    if (!by.length || !onOk.length || noms >= cap) return null;
+    const offers = by.map(x => { const o = pickNom(x, onOk); return o && { by: x, on: o.on, v: o.v + (Math.random() - 0.5) * 0.2 }; }).filter(Boolean).sort((a, c) => c.v - a.v);
+    const o = offers[0]; if (!o) return null;
+    if (b && b.seat) {
+      const goodView = living.filter(x => !evil(x) && x !== b.seat), held = goodView.length ? goodView.reduce((t, x) => t + sus(x, b.seat), 0) / goodView.length : 0.5;
+      return o.v > held + 0.12 && Math.random() < 0.6 ? o : null;
+    }
+    const lean = (st.day || 1) === 1 && !vortoxScript() ? 0.5 : 0.4;   // day 1 without a Vortox in the script: a little more careful
+    return o.v >= lean || (vortoxScript() && noms < cap) || Math.random() < 0.5 ? o : null;
   }
   // start the bots (several moves a second)
   function runBots() { clearInterval(bot); bot = setInterval(botTick, 400); }

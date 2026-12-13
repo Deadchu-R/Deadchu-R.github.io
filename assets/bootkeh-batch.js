@@ -77,19 +77,22 @@
       // runs every timer that is due now
       const fire = () => { for (const [id, t] of [...timers]) if (t.at <= clock && timers.has(id)) { if (t.rep) t.at = clock + t.d; else timers.delete(id); try { const r = t.f(); if (r && r.catch) r.catch(e => err(e)); } catch (e) { err(e); } } };
       fire(); await W.BKSim.start(); await settle(); W.BKSim.setSpeed(4);
-      const notices = []; let lastN = null, steps = 0, ended = false;
+      const notices = [], execs = []; let lastN = null, steps = 0, ended = false, prev = null;   // execs: one entry a day, executed or not
       while (steps < 120000) {
         let next = Infinity; for (const t of timers.values()) if (t.at < next) next = t.at;
         if (next === Infinity) { err("no timers left"); break; }
         clock = Math.max(clock, next); fire(); await settle(); steps++;
         const D = W.BKSim._D(); if (!D) { err("the simulation stopped"); break; }
-        const st = D.state || {}; if (st.notice && st.notice.id !== lastN) { lastN = st.notice.id; notices.push({ ph: st.phase, d: st.day, t: String(st.notice.text || "").slice(0, 300) }); }
+        const st = D.state || {};
+        if (prev && prev.phase === "nominate" && st.phase !== "nominate" && execs.length < (prev.day || 1)) execs.push(!!(prev.today && prev.today.block && prev.today.block.seat));
+        prev = { phase: st.phase, day: st.day, today: st.today ? JSON.parse(JSON.stringify(st.today)) : null };
+        if (st.notice && st.notice.id !== lastN) { lastN = st.notice.id; notices.push({ ph: st.phase, d: st.day, t: String(st.notice.text || "").slice(0, 300) }); }
         if (st.phase === "end") { ended = true; break; }
         if (clock - T0 > 4 * 3600e3) break;
       }
       const D = W.BKSim._D(), st = (D && D.state) || {}, A = W.BKAuto && W.BKAuto._S ? W.BKAuto._S() : null, seats = st.seats || [];
       return { gi: J.gi, n: J.n, forced: J.forced, ended, winner: st.winner || "", day: st.day || 0, why: ended && notices.length ? notices[notices.length - 1].t : "",
-        mins: Math.round((clock - T0) / 60000), steps, errors, notices,
+        mins: Math.round((clock - T0) / 60000), steps, errors, notices, execs,
         live: ((D && D.L) || []).map(x => ((x.icon || "") + " " + x.text).slice(0, 300)), book: ((A && A.log) || []).map(x => (x.when ? x.when + " · " : "") + String(x.text).slice(0, 300)),
         players: S.players.map(p => ({ s: p.seat, r: p.role.id, h: p.role.name_he, e: p.role.name_en, i: p.role.icon || "", a: p.alignment, t: p.thinks || "", dr: !!p.isDrunk, alive: (seats.find(x => x.seat === p.seat) || {}).alive !== false })) };
     }
@@ -184,6 +187,7 @@
     const why = {}; okG.forEach(g => { const k = String(g.why || "").replace(/^\S+\s+\S+\s+\S+!\s*/, "").replace(/\d+/g, "#").slice(0, 80) || "—"; why[k] = (why[k] || 0) + 1; });
     return { n: gs.length, good: okG.filter(g => g.winner === "good").length, evil: okG.filter(g => g.winner === "evil").length, bad: gs.filter(bad),
       days: avg(okG.map(g => g.day)), maxDay: Math.max(0, ...okG.map(g => g.day)), dead: avg(okG.map(g => (g.players || []).filter(p => !p.alive).length)),
+      exD: [].concat(...gs.map(g => g.execs || [])), ex1: gs.filter(g => (g.execs || []).length).map(g => g.execs[0]),
       roles: Object.values(roles).sort((a, b) => b.n - a.n), why: Object.entries(why).sort((a, b) => b[1] - a[1]).slice(0, 8) };
   }
   // the short line under the button
@@ -228,6 +232,7 @@
         <span><b>${s.days.toFixed(1)}</b><small>${tr("ימים בממוצע", "days on average")} · ${tr("הכי ארוך", "longest")} ${s.maxDay}</small></span>
         <span><b>${s.dead.toFixed(1)}</b><small>${tr("מתים בממוצע במשחק", "dead per game")}</small></span>
       </div>
+      ${s.exD.length ? `<p class="bkb-sub">⚖️ ${tr(`ימים עם הוצאה להורג: ${pct(s.exD.filter(Boolean).length, s.exD.length)}% · יום ראשון בלי הוצאה להורג: ${pct(s.ex1.filter(x => !x).length, s.ex1.length)}%`, `Days with an execution: ${pct(s.exD.filter(Boolean).length, s.exD.length)}% · Day 1 with no execution: ${pct(s.ex1.filter(x => !x).length, s.ex1.length)}%`)}</p>` : ""}
       <h4>${tr("איך המשחקים נגמרו", "How the games ended")}</h4>
       <ul class="bkb-why">${s.why.map(([k, v]) => `<li><b>${v}</b><span>${esc(k)}</span></li>`).join("")}</ul>
       <details class="bkb-roles"><summary>${tr("תפקידים: כמה פעמים שיחקו ואחוז הניצחון של הצד שלהם", "Roles: games played and their side's win rate")}</summary>
@@ -256,9 +261,9 @@
     let body, type;
     if (kind === "json") {
       body = JSON.stringify({ kind: "bootkeh-100-check", version: 1, at: new Date(L.at).toISOString(), script: L.script, lang: L.lang, seconds: L.secs, fullLogs: !!full,
-        summary: { games: s.n, goodWins: s.good, evilWins: s.evil, failed: s.bad.map(g => g.gi + 1), avgDays: +s.days.toFixed(2), maxDays: s.maxDay, avgDead: +s.dead.toFixed(2), endings: s.why.map(([k, v]) => ({ count: v, ending: k })) },
+        summary: { games: s.n, goodWins: s.good, evilWins: s.evil, failed: s.bad.map(g => g.gi + 1), avgDays: +s.days.toFixed(2), maxDays: s.maxDay, avgDead: +s.dead.toFixed(2), daysWithExecution: s.exD.length ? +(s.exD.filter(Boolean).length / s.exD.length).toFixed(3) : null, day1NoExecution: s.ex1.length ? +(s.ex1.filter(x => !x).length / s.ex1.length).toFixed(3) : null, endings: s.why.map(([k, v]) => ({ count: v, ending: k })) },
         roles: s.roles.map(x => ({ id: x.r.r, name: nm(x.r), games: x.n, sideWins: x.w })),
-        games: L.games.map(g => ({ game: g.gi + 1, players: g.n, alwaysIn: g.forced, ok: !bad(g), problems: problems(g), ended: !!g.ended, winner: g.winner || null, days: g.day, ending: g.why || "", gameMinutes: g.mins,
+        games: L.games.map(g => ({ game: g.gi + 1, players: g.n, alwaysIn: g.forced, ok: !bad(g), problems: problems(g), ended: !!g.ended, winner: g.winner || null, days: g.day, executedByDay: g.execs || [], ending: g.why || "", gameMinutes: g.mins,
           seats: (g.players || []).map(p => ({ seat: p.s, role: p.r, name: nm(p), team: p.a, drunk: p.dr, thinks: p.t || null, aliveAtEnd: p.alive })),
           announcements: (g.notices || []).map(x => ({ phase: x.ph, day: x.d, text: x.t })), liveLog: g.live || [], storytellerNotebook: g.book || [], errors: g.errors || [], crash: g.crash || null })) }, null, 1);
       type = "application/json";
