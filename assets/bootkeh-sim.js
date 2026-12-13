@@ -282,7 +282,8 @@
       return `<span class="${p.alignment === "evil" ? "evil" : "good"}${alive ? "" : " dead"}"><b>${p.seat}. ${esc(String(p.name).split(" / ")[0])}</b><small>${p.role.icon || ""} ${esc(nm(p.role))}</small>${tags.length ? `<em>${tags.map(esc).join(" · ")}</em>` : ""}</span>`;
     }).join("");
     const a = AU()._S ? AU()._S() : null;
-    const lines = [...D.L, ...((a && a.log) || []).map(x => ({ at: x.at, icon: "📓", text: x.text }))].sort((x, y) => y.at - x.at).slice(0, 160);
+    const said = new Set(D.L.map(x => x.text));   // the notebook repeats the info already in the log: keep only its own calls
+    const lines = [...D.L, ...((a && a.log) || []).filter(x => !said.has(x.text)).map(x => ({ at: x.at, icon: "📓", text: x.text }))].sort((x, y) => y.at - x.at).slice(0, 160);
     const t = d => new Date(d).toTimeString().slice(0, 8);
     return `<section class="bk-lp-sec bks"><h4>🧪 ${tr("סימולציה — הגרימואר", "Simulation — the grimoire")}</h4>
         <div class="bka-town bks-grim">${grim}</div>
@@ -309,9 +310,12 @@
     const s = document.createElement("style"); s.id = "bkSimCss";
     s.textContent = `
       .bks, .bks * { overflow-wrap: anywhere; min-width: 0; }
+      .bks-grim span em { display: inline-block; text-decoration: none; }
       .bks-grim span em { font-style: normal; font-size: 11.5px; opacity: .9; margin-top: 3px; color: var(--bk-gold, #e3c27a); }
       .bks-grim span.evil { border-color: rgba(255,120,120,.45); } .bks-grim span.good { border-color: rgba(130,180,255,.35); }
-      .bks-ctl { align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; } .bks-ctl span { opacity: .8; font-size: 13px; }
+      .bks-ctl { display: flex; flex-direction: row !important; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: nowrap; } .bks-ctl span { opacity: .8; font-size: 13px; }
+      .bks-ctl .bk-btn { flex: 0 0 auto !important; width: auto !important; min-width: 48px; }
+      body.bk-sim-on .bka-now .bk-btn[onclick*="groupSend"] { display: none; }
       .bks-log { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.45; }
       .bks-log li { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; padding: 4px 6px; border-radius: 8px; background: rgba(0,0,0,.16); }
       .bks-log small { opacity: .6; font-variant-numeric: tabular-nums; } .bks-log i { font-style: normal; }`;
