@@ -1171,8 +1171,8 @@
       setTab("board");
       SoundFX.playGong();
       // straight into the game: make the private pages and open "send to everyone" (one group link) —
-      // not in storyteller mode, where the game runs at the table with no player pages (assets/bootkeh-storyteller.js)
-      const stMode = window.BKST && window.BKST.mode() === "st";
+      // not in storyteller or simple mode, where the game runs at the table with no player pages (assets/bootkeh-storyteller.js, bootkeh-simple.js)
+      const stMode = window.BKST && ["st", "simple"].includes(window.BKST.mode());
       if (!stMode && window.BKLive && window.BKCloud && window.BKCloud.ok !== false) window.BKLive.startFlow();
     }
   }
