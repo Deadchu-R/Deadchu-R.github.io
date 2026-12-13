@@ -50,6 +50,9 @@
   function times() { let t = {}; try { t = JSON.parse(localStorage.getItem("bk_auto_times") || "{}"); } catch (e) {} return { choose: +t.choose || 90, read: +t.read || 40, vote: +t.vote || 40, start: +t.start || 10 }; }
   // change one of the computer's timers
   // Save one timer; up to an hour, so slow players (AI agents in a test) still get to answer.
+  // remember whether the timers box is open, so a change (which redraws the panel) does not fold it shut
+  let timesOpen = false;
+  function setTimesOpen(o) { timesOpen = !!o; }
   function setTime(k, v) { const t = times(); t[k] = Math.max(5, Math.min(3600, +v || 0)); try { localStorage.setItem("bk_auto_times", JSON.stringify(t)); } catch (e) {} draw(); }
 
   const P = () => (B()._state.players || []);
@@ -1224,7 +1227,7 @@
       ${a.news.length ? `<section class="bk-lp-sec"><h4>${tr("הכרזות", "Announcements")}</h4><ul class="bka-news">${a.news.map(x => `<li>${esc(x.text)}</li>`).join("")}</ul></section>` : ""}
       <div class="bk-row bka-ctl"><button type="button" class="bk-btn" onclick="window.BKAuto.pause()">${a.paused ? "▶ " + tr("המשך", "Resume") : "❚❚ " + tr("השהה", "Pause")}</button>
         <button type="button" class="bk-btn" onclick="window.BKAuto.skip()">⏭ ${tr("לצעד הבא עכשיו", "Next step now")}</button></div>
-      <details class="bk-lp-sec bk-ie bk-times"><summary><h4>⏱ ${tr("זמנים", "Timers")}</h4><small>${tr(`דיון ${lt.day} דק׳ · בחירה בלילה ${t.choose} שנ׳ · הצבעה ${t.vote} שנ׳`, `talk ${lt.day} min · night choice ${t.choose}s · vote ${t.vote}s`)}</small></summary>
+      <details class="bk-lp-sec bk-ie bk-times"${timesOpen ? " open" : ""} ontoggle="window.BKAuto._timesOpen(this.open)"><summary><h4>⏱ ${tr("זמנים", "Timers")}</h4><small>${tr(`דיון ${lt.day} דק׳ · בחירה בלילה ${t.choose} שנ׳ · הצבעה ${t.vote} שנ׳`, `talk ${lt.day} min · night choice ${t.choose}s · vote ${t.vote}s`)}</small></summary>
         <div class="bk-row">
           <label>${tr("דיון ביום (דקות)", "Day talk (minutes)")}<input type="number" min="1" max="180" value="${lt.day}" onchange="window.BKLive.setTime('day', this.value); window.BKAuto.draw()"></label>
           <label>${tr("נאומים לפני הצבעה (שניות)", "Speeches before a vote (seconds)")}<input type="number" min="10" max="3600" value="${lt.def}" onchange="window.BKLive.setTime('def', this.value); window.BKAuto.draw()"></label>
@@ -1317,7 +1320,7 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 30)); else setTimeout(boot, 30);
 
-  window.BKAuto = { start, stop, pause, skip, startNow: () => { const a = S(); if (a) { a.lobbyAt = 1; save(); } }, owns, html, draw, setTime, finish, tick, dayKill, looksDemon, _S: S,
+  window.BKAuto = { start, stop, pause, skip, startNow: () => { const a = S(); if (a) { a.lobbyAt = 1; save(); } }, owns, html, draw, setTime, _timesOpen: setTimesOpen, finish, tick, dayKill, looksDemon, _S: S,
     // for the simulation's board: who is drunk / poisoned right now (the engine's own view)
     peek: () => { const g = G(), st = X() && X().ST.game; if (!g || !st) return { sick: [] }; const T = st.phase === "night" ? TN(st.day) : TD(st.day); return { sick: sickSeats(g, T), T, mm: g.mm || null, twin: g.twin || null, gob: g.gob || null }; } };
 })();
