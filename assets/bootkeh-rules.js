@@ -64,6 +64,20 @@
     const ring = aliveOnly ? players.filter(x => x.isAlive !== false || x === p) : players, n = ring.length, i = ring.indexOf(p);
     return n < 2 ? [] : [ring[(i - 1 + n) % n], ring[(i + 1) % n]].filter((x, k, a) => x !== p && a.indexOf(x) === k);
   }
+  // the nearest living Townsfolk on each side of a player (the No Dashii's and the Yes Dashii's neighbours)
+  function tfNeighbours(players, p) {
+    const n = players.length, i = players.indexOf(p), out = [];
+    for (const dir of [1, -1]) for (let k = 1; k < n; k++) { const q = players[(i + dir * k + n * 2) % n]; if (q === p) break; if (q.isAlive === false) continue; if (q.role.type === "townsfolk") { if (!out.includes(q)) out.push(q); break; } }
+    return out;
+  }
+  /** The Yes Dashii's answer, yes or no: is one of its Townsfolk neighbours poisoned or drunk (poisoned: extra seats known to be poisoned). */
+  function yesDashii(players, p, poisoned, lang) {
+    const nd = players.filter(x => x.role.id === "no_dashii" && x.isAlive !== false).flatMap(d => tfNeighbours(players, d));
+    const hit = tfNeighbours(players, p).some(q => q.isDrunk || nd.includes(q) || (poisoned || []).includes(q.seat));
+    const yes = say(lang, "כן — אחד משכניך תושבי העיירה מורעל או שיכור.", "Yes — one of your Townsfolk neighbours is poisoned or drunk.");
+    const no = say(lang, "לא — שני שכניך תושבי העיירה פיכחים ובריאים.", "No — both your Townsfolk neighbours are sober and healthy.");
+    return { hit, yes, no };
+  }
   // "1 of these 2 players is the X": the holder and a decoy (never the asker), in random order
   function pairWith(players, asker, target) {
     const decoys = players.filter(x => x !== asker && x !== target && x.role.type !== "demon");
@@ -147,6 +161,7 @@
         const d = demons[0], o = players.find(x => x !== p && x !== d); if (d && o) out.lies = [say(lang, `שני השחקנים האלה אינם השד: ${shuffle([d, o]).map(x => x.name).join(" ו־")}.`, `These two players are not the Demon: ${shuffle([d, o]).map(x => x.name).join(" and ")}.`)]; break; }
       case "spy": case "widow": out.truth = grimoire(players, lang); break;
       case "balloonist": { const t = pick(players.filter(x => x !== p)); out.truth = t ? say(lang, `${t.name} הוא ${typeName(t.role.type, lang)}.`, `${t.name} is a ${typeName(t.role.type, lang)}.`) : ""; break; }
+      case "yes_dashii": { const y = yesDashii(players, p, [], lang); out.truth = y.hit ? y.yes : y.no; out.lies = [y.hit ? y.no : y.yes]; break; }
       case "damsel": case "recluse": case "heretic": case "klutz": out.truth = ""; break;
       default: out.truth = "";
     }
@@ -171,6 +186,7 @@
     if (r.id === "undertaker" && ctx.executedToday) { const ex = ctx.executedToday; add(nm(shown(ex), lang), say(lang, `היום הוצא להורג: ${nm(ex.role, lang)}.`, `Executed today: the ${nm(ex.role, lang)}.`), true);
       const f = pick((ctx.pool || []).filter(x => x.id !== ex.role.id)); if (f) add(nm(f, lang), say(lang, `היום הוצא להורג: ${nm(f, lang)}.`, `Executed today: the ${nm(f, lang)}.`), false); }
     if (r.id === "oracle") { const n = players.filter(x => x.isAlive === false && evil(x)).length; [n, n + 1].concat(n ? [n - 1] : []).forEach(x => add(String(x), say(lang, `מספר השחקנים המתים שהם רעים: ${x}.`, `Dead players who are evil: ${x}.`), x === n)); }
+    if (r.id === "yes_dashii") { const y = yesDashii(players, p, ctx.poisoned, lang); add(say(lang, "כן", "Yes"), y.yes, y.hit); add(say(lang, "לא", "No"), y.no, !y.hit); }
     if (r.id === "spy") add(say(lang, "הגרימואר", "Grimoire"), grimoire(players, lang), true);
     if (r.id === "balloonist") { const t = pick(players.filter(x => x !== p)); if (t) add(typeName(t.role.type, lang), say(lang, `${t.name} הוא ${typeName(t.role.type, lang)}.`, `${t.name} is a ${typeName(t.role.type, lang)}.`), true); }
     if (r.id === "ravenkeeper") add(say(lang, "בחר שחקן", "Choose"), say(lang, "מתת הלילה. בחר שחקן ותגלה את התפקיד שלו.", "You died tonight. Choose a player: you learn their character."), null);

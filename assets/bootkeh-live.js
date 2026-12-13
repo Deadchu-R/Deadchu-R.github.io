@@ -389,7 +389,8 @@
   function rulesCtx() {
     const st = B()._state, pool = (st.poolIds || []).map(id => B().getRole(id)).filter(Boolean);
     const ex = ST.executed && ST.executed.day === ((ST.game && ST.game.day) || 1) - 1 ? players().find(p => p.seat === ST.executed.seat) : null;
-    return { players: players(), pool, rules: st.rules || {}, lang: he() ? "he" : "en", executedToday: ex };
+    let poisoned = []; try { poisoned = poisonedTonight(); } catch (e) {}   // for the Yes Dashii
+    return { players: players(), pool, rules: st.rules || {}, lang: he() ? "he" : "en", executedToday: ex, poisoned };
   }
   function chipsFor(p, target) {
     const R = window.BKRules; if (!R) return "";
