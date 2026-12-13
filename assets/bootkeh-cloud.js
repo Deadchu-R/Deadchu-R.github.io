@@ -168,6 +168,19 @@
     await db.collection("bk_games").doc(gameId).collection("p").doc(key).update({ seen: { at: infoAt || 0, when: Date.now() } });
   };
 
+  // Player: say a line, to everyone (to = null) or in a private room (to = the other seats). The game's device passes it on.
+  C.say = async (gameId, key, o) => {
+    await C.ready;
+    const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await db.collection("bk_games").doc(gameId).collection("p").doc(key).update({ say: { id, text: String((o && o.text) || "").slice(0, 300), to: Array.isArray(o && o.to) && o.to.length ? o.to.slice(0, 12).map(Number) : null, at: Date.now() } });
+    return id;
+  };
+  // Storyteller: the private room lines one player may see (the last few, from every room they are in).
+  C.setRoom = async (gameId, key, list) => {
+    await storyteller();
+    await db.collection("bk_games").doc(gameId).collection("p").doc(key).update({ room: (list || []).slice(-40) });
+  };
+
   // Player: write a defence (or an accusation speech) for the open accusation.
   C.defend = async (gameId, key, nomId, text) => {
     await C.ready;

@@ -184,6 +184,11 @@
   }
   // put a line on the public strip (every phone and the board show it)
   async function post(s, text) {
+    if (window.BKTalk) {   // shared with the people's lines, one write at a time
+      const st = K.st, line = { s: +s, n: nameOf(s), t: String(text).slice(0, 300), d: day(), at: now() }, gid = K.gid;
+      K.st.talk = (K.st.talk || []).concat([line]);
+      return window.BKTalk.pub(gid, () => st, line);
+    }
     const talk = (K.st.talk || []).slice(-23).concat([{ s: +s, n: nameOf(s), t: String(text).slice(0, 300), d: day(), at: now() }]);
     K.st.talk = talk;   // so the next line in this tick builds on it
     await C().setState(K.gid, { talk });

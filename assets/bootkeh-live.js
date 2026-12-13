@@ -159,7 +159,7 @@
     try {
       [ST.unGame, ST.unPlayers, ST.unTaken].forEach(u => u && u());
       ST.unGame = await C().watchGame(g.gameId, s => { ST.game = s; render(); });
-      ST.unPlayers = await C().watchPlayers(g.gameId, ps => { ST.players = ps; render(); processActs(); });
+      ST.unPlayers = await C().watchPlayers(g.gameId, ps => { ST.players = ps; render(); processActs(); talkRelay(); });
       ST.unTaken = await C().watchTaken(g.gameId, t => {
         const before = Object.keys(ST.taken).length; ST.taken = t; render(); redrawGroup();
         const n = players().length, now = Object.keys(t).length;
@@ -188,6 +188,12 @@
     t.innerHTML = `<b>${esc(text)}</b>`; t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 5000);
   }
 
+  // pass on what the players said (public talk and private rooms) — assets/bootkeh-talk.js
+  function talkRelay() {
+    if (!window.BKTalk || !ST.gid || !ST.game) return;
+    const g = B() && B().liveGame && B().liveGame();
+    window.BKTalk.relay({ gid: ST.gid, st: ST.game, players: ST.players, keys: (g && g.keys) || {}, getSt: () => ST.game });
+  }
   // Keep the shared "who is alive" list in step with the board (called after a seat is marked alive/dead).
   async function syncSeats() {
     if (!ST.gid) return;
@@ -948,6 +954,7 @@
         <button type="button" class="bk-btn pri" onclick="window.BKLive.sendCustom('any', 'bkCustomAny')">${tr("שלח לנבחרים", "Send to the chosen")}</button>
       </details>
       ${window.BKBots ? window.BKBots.stPanel(false) : ""}
+      ${window.BKTalk && ST.game ? window.BKTalk.roomsHtml(ST.game, he()) : ""}
       <section class="bk-lp-sec"><h4>${tr("הודעה לכולם", "Announcement")}</h4>
         <div class="bk-chips bk-presets">${presets(st).map((x, i) => `<button type="button" onclick="window.BKLive.announcePreset(${i})">${esc(x)}</button>`).join("")}</div>
         <div class="bk-row"><input id="bkLiveNotice" type="text" maxlength="300" placeholder="${tr("למשל: עוד 2 דקות להצבעה", "e.g. 2 minutes to the vote")}">
@@ -1208,7 +1215,7 @@
       ${s && s.phase === "lobby" ? `<div class="bkp-notice">⏳ ${T("ממתינים שכולם יצטרפו. בינתיים אפשר להציץ בתפקיד שלך ובתפקידים שבמשחק (📜).", "Waiting for everyone to join. Meanwhile, peek at your role and the roles in this game (📜).")}</div>` : ""}
       ${s && s.phase === "night" ? `<div class="bkp-night">🌙 ${T("לילה — עצמו עיניים. המידע שלך יופיע כאן.", "Night — eyes closed. Your info will appear here.")}</div>` : ""}
       ${s && s.notice ? `<div class="bkp-notice">📣 ${esc(s.notice.text)}</div>` : ""}
-      ${window.BKBots ? window.BKBots.talkHtml(s, isHe) : ""}
+      ${window.BKTalk ? window.BKTalk.playerHtml(d, s, isHe) : window.BKBots ? window.BKBots.talkHtml(s, isHe) : ""}
       ${s && s.today && s.today.block && ["day", "nominate"].includes(s.phase) ? `<div class="bkp-block">⚖️ ${s.today.block.seat ? T(`על הגרדום: <b>${esc(s.today.block.name)}</b> · ${s.today.block.votes} קולות`, `On the block: <b>${esc(s.today.block.name)}</b> · ${s.today.block.votes} votes`) : T(`תיקו על ${s.today.block.votes} — אף אחד לא על הגרדום`, `Tie at ${s.today.block.votes} — nobody on the block`)}</div>` : ""}
       ${s && s.phase === "end" ? `<section class="bkp-card bkp-end-card ${esc(s.winner || "")}"><h2>${s.winner === "good" ? T("🏆 הטובים ניצחו!", "🏆 Good wins!") : T("😈 הרעים ניצחו!", "😈 Evil wins!")}</h2>
         <h3>${T("מי היה מי", "Who was who")}</h3><div class="bkp-reveal-list">${(s.reveal || []).map(x => `<div class="${esc(x.align)}"><i>${x.seat}</i><span>${x.icon || ""}</span><b>${esc(String(x.name).split(" / ")[0])}</b><small>${esc(isHe ? x.he : x.en)}</small></div>`).join("")}</div></section>` : ""}
@@ -1414,7 +1421,7 @@
     };
   }
 
-  window.BKLive = { keepScroll, devMode, decide: decideOpt, toggleRcpt, sendCustom, pickRole, endDay, declareWin, dismissWin: () => { ST.win = null; render(); }, runWake, runSend, runGo, pickSeat, sendPick, gotIt, useChip, sendInfo, editInfo: (seat, v) => { ST.edit[seat] = v; }, ieToggle: o => { ST.ieOpen = o; },
+  window.BKLive = { playerKey: () => PL.gid && PL.key ? { gid: PL.gid, key: PL.key } : null, redrawPlayer: () => renderPlayer(), keepScroll, devMode, decide: decideOpt, toggleRcpt, sendCustom, pickRole, endDay, declareWin, dismissWin: () => { ST.win = null; render(); }, runWake, runSend, runGo, pickSeat, sendPick, gotIt, useChip, sendInfo, editInfo: (seat, v) => { ST.edit[seat] = v; }, ieToggle: o => { ST.ieOpen = o; },
     groupSend, openLobby, startFlow, toggleDeath, announceDawn, openRoles, closeRoles, attach, render, syncSeats, setPhase, announce, openNom, toggleHand, closeNom, sendNight, draft: (seat, v) => { ST.draft[seat] = v; },
     toggleManual: () => { ST.manual = !ST.manual; render(); }, openDevAll, devAllUrl, startVote, addTime, setTime, autoNight, autoText, broadcastNight, checkBcast, endNightAuto, announcePreset, playerNom, playerDay, pickDay, setNote, autoToggle: o => { ST.autoOpen = o; }, openPlayer, enableAlerts, playerVote, playerDefend, toggleReveal,
     // for the computer storyteller (assets/bootkeh-auto.js)
