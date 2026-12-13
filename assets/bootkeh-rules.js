@@ -64,18 +64,18 @@
     const ring = aliveOnly ? players.filter(x => x.isAlive !== false || x === p) : players, n = ring.length, i = ring.indexOf(p);
     return n < 2 ? [] : [ring[(i - 1 + n) % n], ring[(i + 1) % n]].filter((x, k, a) => x !== p && a.indexOf(x) === k);
   }
-  // the nearest living Townsfolk on each side of a player (the No Dashii's and the Yes Dashii's neighbours)
+  // the nearest living Townsfolk on each side of a player (the No Dashii's neighbours)
   function tfNeighbours(players, p) {
     const n = players.length, i = players.indexOf(p), out = [];
     for (const dir of [1, -1]) for (let k = 1; k < n; k++) { const q = players[(i + dir * k + n * 2) % n]; if (q === p) break; if (q.isAlive === false) continue; if (q.role.type === "townsfolk") { if (!out.includes(q)) out.push(q); break; } }
     return out;
   }
-  /** The Yes Dashii's answer, yes or no: is one of its Townsfolk neighbours poisoned or drunk (poisoned: extra seats known to be poisoned). */
+  /** The Yes Dashii's answer, yes or no: is one of the 2 living seats right beside it a Townsfolk who is poisoned or drunk (poisoned: extra seats known to be poisoned). */
   function yesDashii(players, p, poisoned, lang) {
     const nd = players.filter(x => x.role.id === "no_dashii" && x.isAlive !== false).flatMap(d => tfNeighbours(players, d));
-    const hit = tfNeighbours(players, p).some(q => q.isDrunk || nd.includes(q) || (poisoned || []).includes(q.seat));
-    const yes = say(lang, "כן — אחד משכניך תושבי העיירה מורעל או שיכור.", "Yes — one of your Townsfolk neighbours is poisoned or drunk.");
-    const no = say(lang, "לא — שני שכניך תושבי העיירה פיכחים ובריאים.", "No — both your Townsfolk neighbours are sober and healthy.");
+    const hit = neighbours(players, p, true).filter(q => q.role.type === "townsfolk").some(q => q.isDrunk || nd.includes(q) || (poisoned || []).includes(q.seat));
+    const yes = say(lang, "כן — אחד משכניך הצמודים תושב עיירה מורעל או שיכור.", "Yes — one of your adjacent Townsfolk neighbours is poisoned or drunk.");
+    const no = say(lang, "לא — אין לידך תושב עיירה מורעל או שיכור.", "No — no adjacent Townsfolk neighbour is poisoned or drunk.");
     return { hit, yes, no };
   }
   // "1 of these 2 players is the X": the holder and a decoy (never the asker), in random order

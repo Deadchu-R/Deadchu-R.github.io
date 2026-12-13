@@ -527,8 +527,8 @@
     const neigh = q => { const ring = ps.filter(x => up(x) || x === q), i = ring.indexOf(q); return ring.length < 2 ? [] : [ring[(i + ring.length - 1) % ring.length], ring[(i + 1) % ring.length]].filter((x, k, arr) => x !== q && arr.indexOf(x) === k); };
     const lie = (truth, opts) => { const o = opts.filter(x => x !== truth); return o.length ? rnd(o) : truth; };
     if (id === "empath" && (!first || odd || bad)) { const k = neigh(p).filter(q => reg(q, memo).evil).length, v = bad ? lie(k, [0, 1, 2]) : k; return tr(`מספר השכנים הרעים החיים שלך: ${v}.`, `Evil living neighbours: ${v}.`); }
-    if (id === "yes_dashii") { const T = TN(n.day), hit = tfNeighbours(g, p).some(s => { const q = bySeat(s); return q && sick(g, q, T); }), v = bad ? !hit : hit;
-      return v ? tr("כן — אחד משכניך תושבי העיירה מורעל או שיכור.", "Yes — one of your Townsfolk neighbours is poisoned or drunk.") : tr("לא — שני שכניך תושבי העיירה פיכחים ובריאים.", "No — both your Townsfolk neighbours are sober and healthy."); }
+    if (id === "yes_dashii") { const T = TN(n.day), hit = neigh(p).filter(q => reg(q, memo).type === "townsfolk").some(q => sick(g, q, T)), v = bad ? !hit : hit;   // only the 2 living seats right beside it, and only if they register as Townsfolk
+      return v ? tr("כן — אחד משכניך הצמודים תושב עיירה מורעל או שיכור.", "Yes — one of your adjacent Townsfolk neighbours is poisoned or drunk.") : tr("לא — אין לידך תושב עיירה מורעל או שיכור.", "No — no adjacent Townsfolk neighbour is poisoned or drunk."); }
     if (id === "fortune_teller" && tg.length === 2) { const rh = (B()._state.rules || {}).redHerring, hit = tg.some(q => reg(q, memo).demon || q.seat === rh), v = bad ? !hit : hit;
       return v ? tr("כן — אחד מהשניים שבחרת הוא שד.", "Yes — one of the two you chose is a Demon.") : tr("לא — אף אחד מהשניים אינו שד.", "No — neither is a Demon."); }
     if (id === "ravenkeeper" && tg[0] && n.raven && n.raven.seat === p.seat) { const q = tg[0], r = bad ? (rnd(pool().filter(x => x.id !== q.role.id)) || q.role) : reg(q, memo).role; return tr(`${N(q)} הוא ${nm(r)}.`, `${N(q)} is the ${nm(r)}.`); }

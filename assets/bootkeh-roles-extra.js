@@ -10,7 +10,7 @@
   // [id, type, English name, Hebrew name, icon, edition, summary EN, summary HE]
   const X = [
     // ---- Townsfolk
-    ["yes_dashii", "townsfolk", "Yes Dashii", "יס דאשי", "🦉", "experimental", "Each night, you learn yes or no: is either of your 2 nearest living Townsfolk neighbours poisoned or drunk? (the good mirror of the No Dashii)", "בכל לילה אתה לומד כן או לא: האם אחד משני תושבי העיירה החיים הקרובים אליך במעגל מורעל או שיכור? (המראה הטובה של נו דאשי)"],
+    ["yes_dashii", "townsfolk", "Yes Dashii", "יס דאשי", "🦉", "experimental", "Each night, you learn yes or no: is either of your 2 living neighbours a Townsfolk who is poisoned or drunk? (Outsiders and evil neighbours don't count)", "בכל לילה אתה לומד כן או לא: האם אחד משני השכנים החיים הצמודים אליך הוא תושב עיירה מורעל או שיכור? (זרים ורעים לא נספרים)"],
     ["steward", "townsfolk", "Steward", "סוכן בית", "🗝️", "experimental", "Starts knowing one good player.", "מתחיל בידיעת שחקן טוב אחד."],
     ["noble", "townsfolk", "Noble", "אציל", "👑", "experimental", "Starts knowing 3 players; exactly 1 of them is evil.", "מתחיל בידיעת 3 שחקנים — בדיוק אחד מהם רע."],
     ["shugenja", "townsfolk", "Shugenja", "שוגנג'ה", "🧭", "experimental", "Starts knowing whether the nearest evil player is clockwise or anticlockwise.", "מתחיל בידיעה אם השחקן הרע הקרוב ביותר נמצא עם כיוון השעון או נגדו."],
