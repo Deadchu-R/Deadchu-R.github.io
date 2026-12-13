@@ -336,10 +336,13 @@
     const he = o.lang === "he";
     const chips = styleIds().map(id => `<button type="button" class="bk-pcard-style${id === o.style ? " on" : ""}" aria-pressed="${id === o.style}" onclick="window.BKCard.setStyle('${id}')">${esc(he ? STYLES[id].he : STYLES[id].en)}</button>`).join("");
     return `<figure class="bk-pcard${done ? "" : " loading"}" data-bkc="${key}">
-      <img data-bkc="${key}" alt="${alt}"${done ? ` src="${done.url}"` : ""} decoding="async">
+      <img data-bkc="${key}" alt="${alt}"${done ? ` src="${done.url}"` : ""} decoding="async" onclick="window.BKCard.zoom('${key}')">
       <figcaption>
         <div class="bk-pcard-styles" role="group" aria-label="${he ? "עיצוב הקלף" : "Card style"}">${chips}</div>
-        <button type="button" class="bk-pcard-save" onclick="window.BKCard.share('${key}')">${he ? "📥 שמור / שתף תמונה" : "📥 Save / share picture"}</button>
+        <div class="bk-pcard-btns">
+          <button type="button" class="bk-pcard-save" onclick="window.BKCard.zoom('${key}')">${he ? "⛶ מסך מלא" : "⛶ Full screen"}</button>
+          <button type="button" class="bk-pcard-save" onclick="window.BKCard.share('${key}')">${he ? "📥 שמור / שתף תמונה" : "📥 Save / share picture"}</button>
+        </div>
       </figcaption>
     </figure>`;
   }
@@ -366,5 +369,28 @@
     const a = document.createElement("a"); a.href = c.url; a.download = c.name; document.body.appendChild(a); a.click(); a.remove();
   }
 
-  window.BKCard = { html, share, setStyle, styles: STYLES, layout: LAYOUT, _draw: draw, _normalize: normalize };
+  /** Shows the card picture alone, as big as the screen allows (browser full screen where it can), to turn toward a player. */
+  function zoom(key) {
+    const c = cache.get(key); if (!c) return;
+    let ov = document.getElementById("bkCardZoom");
+    if (!ov) {
+      ov = document.createElement("div"); ov.id = "bkCardZoom"; ov.className = "bk-card-zoom"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true");
+      ov.addEventListener("click", unzoom);
+      document.body.appendChild(ov);
+      document.addEventListener("keydown", e => { if (e.key === "Escape" && ov.classList.contains("on")) unzoom(); });
+      document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && ov.classList.contains("on")) unzoom(); });
+    }
+    const he = document.documentElement.lang !== "en" && document.documentElement.dir !== "ltr";
+    ov.innerHTML = `<img src="${c.url}" alt=""><button type="button" class="bk-card-zoom-x" aria-label="${he ? "סגור" : "Close"}">✕</button>`;
+    ov.classList.add("on"); document.documentElement.classList.add("bk-zoom-lock");
+    try { if (ov.requestFullscreen) ov.requestFullscreen().catch(() => {}); } catch (e) {}
+  }
+  /** Closes the full-screen card (and leaves browser full screen). */
+  function unzoom() {
+    const ov = document.getElementById("bkCardZoom"); if (!ov) return;
+    ov.classList.remove("on"); ov.innerHTML = ""; document.documentElement.classList.remove("bk-zoom-lock");
+    try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) {}
+  }
+
+  window.BKCard = { html, share, setStyle, zoom, unzoom, styles: STYLES, layout: LAYOUT, _draw: draw, _normalize: normalize };
 })();

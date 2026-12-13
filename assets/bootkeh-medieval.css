@@ -293,6 +293,16 @@ details.bk-form-group[open] > summary::after { transform: rotate(180deg); }
 .bk-pcard-save { font: 600 13px Rubik, sans-serif; color: var(--bk-gold-light, #e6c463); background: rgba(40, 20, 10, .82); border: 1px solid rgba(212, 175, 55, .6); border-radius: 999px; padding: 6px 14px; cursor: pointer; max-width: 100%; white-space: normal; }
 .bootkeh-portal-icon:has(.bk-pcard) { font-size: 0; filter: none; width: auto; height: auto; }
 .bootkeh-portal-icon .bk-pcard-save { font-size: 13px; }
+.bk-pcard img { cursor: zoom-in; }
+.bk-pcard-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 100%; }
+/* a card picture as big as the screen (assets/bootkeh-card.js zoom) */
+.bk-card-zoom { position: fixed; inset: 0; z-index: 9000; display: none; align-items: center; justify-content: center; background: #050306; cursor: zoom-out;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.bk-card-zoom.on { display: flex; }
+.bk-card-zoom img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 12px; }
+.bk-card-zoom-x { position: absolute; top: calc(10px + env(safe-area-inset-top)); inset-inline-end: 10px; width: 46px; height: 46px; border-radius: 50%; cursor: pointer;
+  font: 700 20px/1 Rubik, sans-serif; color: #f3e3b5; background: rgba(40, 20, 10, .75); border: 1px solid rgba(212, 175, 55, .6); }
+html.bk-zoom-lock, html.bk-zoom-lock body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .bk-pcard.loading img { animation: none; } }
 
 /* Moving players between seats (🔀 on the seating circle): the picked player glows, and a line says what to tap. */

@@ -1,0 +1,43 @@
+/* Bootkeh simple mode (assets/bootkeh-simple.js): the seating-and-roles panel on the Game tab (#bkSimPanel),
+   with chips to drag between seats. The card shown to a player reuses the storyteller's full-screen look. */
+
+/* simple mode: no live-game panel, no player pages box, no day / night bar */
+html.bk-mode-simple #bkLivePanel, html.bk-mode-simple #bkLiveBox, html.bk-mode-simple .bootkeh-phase-bar { display: none !important; }
+
+.bk-sim { overflow-wrap: anywhere; }
+.bk-sim-list { display: grid; gap: 6px; min-width: 0; }
+.bk-sim-row { border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(212, 175, 55, .16); min-width: 0; transition: box-shadow .12s, background .12s; }
+.bk-sim-row.evil { border-inline-start: 3px solid rgba(239, 68, 68, .7); }
+.bk-sim-row.good { border-inline-start: 3px solid rgba(56, 189, 248, .6); }
+.bk-sim-row.open { background: rgba(255, 255, 255, .06); }
+.bk-sim-row.over { background: rgba(212, 175, 55, .18); box-shadow: 0 0 0 2px var(--bk-gold) inset; }
+.bk-sim-line { display: flex; align-items: center; gap: 6px; padding: 6px 8px; min-width: 0; }
+.bk-sim-line .bk-sto-seat { margin-inline-end: 2px; }
+.bk-sim-chip { appearance: none; display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 6px 10px; border-radius: 10px; cursor: grab; min-width: 0;
+  border: 1px solid rgba(212, 175, 55, .3); background: rgba(0, 0, 0, .32); color: #f3e7cb; font: inherit; text-align: start;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
+.bk-sim-chip.name { flex: 1 1 40%; }
+.bk-sim-chip.role { flex: 1 1 45%; }
+.bk-sim-chip b { font: 700 14.5px/1.2 var(--bk-font-sans); color: #fff6d8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.bk-sim-chip small { font-size: 13px; line-height: 1.25; color: #f1dfb5; min-width: 0; overflow-wrap: anywhere; }
+.bk-sim-chip .grip { opacity: .55; font-size: 14px; flex: none; }
+.bk-sim-chip > span:first-child:not(.grip) { font-size: 18px; flex: none; }
+.bk-sim-chip.on { background: linear-gradient(180deg, #7a1420, #4a0c14); border-color: var(--bk-gold); box-shadow: 0 0 0 1px var(--bk-gold) inset; }
+.bk-sim-chip.dragging { opacity: .35; }
+.bk-sim-chip:focus-visible, .bk-sim-ico:focus-visible { outline: 2px solid var(--bk-gold-light); outline-offset: 2px; }
+.bk-sim-ico { appearance: none; flex: none; width: 42px; height: 42px; border-radius: 10px; cursor: pointer; font-size: 18px; line-height: 1;
+  border: 1px solid rgba(212, 175, 55, .3); background: rgba(0, 0, 0, .32); color: #f3e7cb; }
+.bk-sim-ico.show { background: linear-gradient(180deg, rgba(122, 20, 32, .9), rgba(74, 12, 20, .9)); border-color: rgba(212, 175, 55, .55); }
+.bk-sim-row.has .bk-sim-ico:not(.show) { border-color: var(--bk-gold); }
+.bk-sim-write { display: grid; gap: 8px; padding: 0 8px 10px; min-width: 0; }
+.bk-sim-ghost { position: fixed; z-index: 9500; pointer-events: none; opacity: .95; box-shadow: 0 10px 28px rgba(0, 0, 0, .6); border-color: var(--bk-gold); background: #2a1410; cursor: grabbing; }
+html.bk-sim-dragging, html.bk-sim-dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+.bk-sim-show-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; flex: none; max-width: 70%; }
+.bk-sim-show-btns .bk-btn { min-height: 44px; }
+
+/* narrow phones: the role goes under the name so neither is cut */
+@media (max-width: 520px) {
+  .bk-sim-line { flex-wrap: wrap; }
+  .bk-sim-chip.name { flex: 1 1 calc(100% - 130px); }
+  .bk-sim-chip.role { order: 5; flex: 1 1 100%; }
+}
