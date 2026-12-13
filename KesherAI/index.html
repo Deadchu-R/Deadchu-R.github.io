@@ -16,7 +16,8 @@
      captured from the real app (see media/media.js). Downloads are read from the GitHub releases in the browser. -->
 <style>
 :root{--bg:#121213;--bg2:#18181a;--card:#1f1f22;--line:rgba(255,255,255,.08);--txt:#ededee;--mut:#94949c;--a:#98a3ff;--b:#98a3ff;--c:#98a3ff;--on-a:#121213;--glow:0 0 0 1px rgba(152,163,255,.28),0 18px 50px -22px rgba(152,163,255,.45);--r:16px;--rs:10px;--font:Rubik,system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:62px}
+@media(max-width:820px){html{scroll-padding-top:110px}}
 body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.6 var(--font);-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:inherit}
 h1,h2,h3{font-family:var(--font);font-weight:700;letter-spacing:-.015em;margin:0}
@@ -31,7 +32,8 @@ html[lang=he] h1,html[lang=he] h2,html[lang=he] h3{letter-spacing:0}
 .top nav{display:flex;gap:18px;margin-inline-start:auto;font-size:14.5px;color:var(--mut)}
 .top nav a{text-decoration:none}.top nav a:hover{color:var(--txt)}
 .lang{border:1px solid var(--line);background:transparent;color:var(--txt);border-radius:999px;padding:5px 12px;font:600 13px var(--font);cursor:pointer}
-@media(max-width:820px){.top nav{display:none}.lang{margin-inline-start:auto}}
+@media(max-width:820px){.top .wrap{flex-wrap:wrap;height:auto;min-height:62px;padding-top:10px;row-gap:6px}.lang{margin-inline-start:auto}.top nav{order:3;width:100%;margin:0;overflow-x:auto;white-space:nowrap;padding-bottom:10px;gap:16px;scrollbar-width:none}.top nav a{padding:4px 0}}
+.skip{position:absolute;inset-inline-start:12px;top:-60px;z-index:60;background:var(--a);color:var(--on-a);padding:8px 14px;border-radius:var(--rs);font-weight:600;text-decoration:none}.skip:focus{top:10px}
 /* hero */
 .hero{position:relative;padding:88px 0 40px;text-align:center}
 .hero canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;opacity:.7}
@@ -157,17 +159,18 @@ block into the page's <style>, the <section> after <section id="new">,
 </style>
 </head>
 <body>
+<a class="skip" href="#main" data-t="skip">Skip to content</a>
 <header class="top"><div class="wrap">
   <a class="logo" href="#"><img src="media/icon.svg" alt="">KesherAI</a>
   <nav><a href="#agent" data-t="nAgent">Local AI</a><a href="#games" data-t="nGames">Game tools</a><a href="#travel" data-t="nTravel">Travel</a><a href="#study" data-t="nStudy">Study</a><a href="#new" data-t="nNew">New</a><a href="#tokens" data-t="nTokens">Tokens</a><a href="#screens" data-t="nScreens">Screens</a><a href="#download" data-t="nDownload">Download</a><a href="updates/" data-t="nUpdates">Updates</a><a href="https://github.com/Deadchu-R/KesherAI" target="_blank" rel="noopener">GitHub</a></nav>
   <button class="lang" id="lang" type="button">עברית</button>
 </div></header>
 
-<main>
+<main id="main">
 <div class="hero"><canvas id="net" aria-hidden="true"></canvas><div class="wrap">
-  <span class="pill"><b id="ver">v0.6.569</b> <span data-t="pill">· free & open source · Apache-2.0</span></span>
+  <span class="pill"><b id="ver">v0.6.634</b> <span data-t="pill">· free & open source · Apache-2.0</span></span>
   <h1><span data-t="h1a">An AI that works for you,</span><br><span class="grad" data-t="h1b">on your own computer.</span></h1>
-  <p class="lead" data-t="lead">A chat that uses your computer, browser, documents and code to get things done, with models that run on your machine. Tools for Unreal, Unity and Godot, flight prices in shekels, and your phone as a remote. Free and open source.</p>
+  <p class="lead" data-t="lead">A chat that uses your computer, browser, documents and code to get things done, with models that run on your machine. Tools for Unreal, Unity and Godot, flight prices in shekels, editors for video, sound, 3D and pictures, and your phone and watch as a remote. Free and open source.</p>
   <div class="cta">
     <a class="btn pri" href="#download" id="ctaDl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16"/></svg><span data-t="ctaDl">Download</span></a>
     <a class="btn" href="https://github.com/Deadchu-R/KesherAI" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg><span data-t="ctaGit">Source on GitHub</span></a>
@@ -272,6 +275,8 @@ block into the page's <style>, the <section> after <section id="new">,
     <div class="card reveal"><div class="ic">💻</div><h3 data-t="c9h">Code</h3><p data-t="c9p">A coding agent in your project folder. It reads, searches, edits and runs commands; shows a diff first; asks before dangerous commands; keeps checkpoints; and reads AGENTS.md.</p></div>
     <div class="card reveal"><div class="ic">🧩</div><h3 data-t="c10h">Make it yours</h3><p data-t="c10p">Plugins, skills, personas, MCP connectors and an OpenAI-compatible API at /v1. Back up projects to Google Drive or any synced folder.</p></div>
     <div class="card reveal"><div class="ic">⚡</div><h3 data-t="c11h">Set up for you</h3><p data-t="c11p">Picks models for your computer and rates each one for your hardware, with expected times. Works with a controller too, including the ROG Ally.</p></div>
+    <div class="card reveal"><div class="ic">🎬</div><h3 data-t="c12h">Editors</h3><p data-t="c12p">Video with keyframes, captions and quiet-part cutting; sound with a piano roll and a mixer; 3D with modifiers and bones; pictures with curves, layers on the graphics card and denoise.</p></div>
+    <div class="card reveal"><div class="ic">⌚</div><h3 data-t="c13h">Watch and remote control</h3><p data-t="c13p">A Wear OS app with a tile and tasks at a glance. From the phone, control the computer with its screens off, see its load and stop everything with one tap.</p></div>
   </div>
   <div class="cats reveal" style="margin-top:22px"><span data-t="cats">Chat models</span><span data-t="cats2">Image models</span><span data-t="cats3">Songs</span><span data-t="cats4">Speech</span><span data-t="cats5">Engines: LM Studio, Ollama, ComfyUI</span></div>
 </div></section>
@@ -279,17 +284,21 @@ block into the page's <style>, the <section> after <section id="new">,
 <section id="study" style="background:var(--bg2)"><div class="wrap">
   <div class="sec-h reveal"><small data-t="stK">Study</small><h2 data-t="stH">Study mode for your courses</h2><p data-t="stP">Record a lecture or paste slides, a PDF or a photo of the board. Get a summary, terms, flashcards, practice tests graded for you, and Anki export. Works in Hebrew and English, and syncs with the Study tab on your phone.</p></div>
   <ul class="stlist reveal"><li data-t="st1">Lecture recordings, transcribed and playable from any minute</li><li data-t="st2">Quizzes that check their own calculations</li><li data-t="st3">A course syllabus, and search across all your courses</li><li data-t="st4">Anki export and import</li></ul>
-  <div class="gal study-gal reveal"><figure><img src="media/en/shots/study.webp" alt="" data-study loading="lazy"><figcaption><b data-t="stCap">A course with its lectures and cards</b></figcaption></figure></div>
+  <div class="gal study-gal reveal"><figure><img src="media/en/shots/study.webp" alt="A course in Study mode, with its lectures and flashcards" data-study loading="lazy"><figcaption><b data-t="stCap">A course with its lectures and cards</b></figcaption></figure></div>
 </div></section>
 
 <section id="new" style="background:var(--bg2)"><div class="wrap">
   <div class="sec-h reveal"><small data-t="nK">New</small><h2 data-t="nH">What changed</h2><p data-t="nP">The latest versions in plain words, then the bigger changes since this page was first written (9 November). The full history is in the releases.</p></div>
   <ul class="news reveal">
-    <li><b data-t="v69b">0.6.569.</b> <span data-t="v69">Chat can stay on the small CPU model while a game runs, a ProBuilder tool for Unity, flight prices in shekels first, and next-edit suggestions in the code editor on the phone.</span></li>
-    <li><b data-t="v68b">0.6.568.</b> <span data-t="v68">Downloads survive closing the app, a new-chat picker, a disk manager, a Test model button, cards in the lead chat, and a Gemini code tab in Tasks. Claude can queue research, design and code tasks through the connector.</span></li>
-    <li><b data-t="v67b">0.6.567.</b> <span data-t="v67">The research page shows every research, including ones that ran from the task inbox. Design previews open full screen with zoom.</span></li>
-    <li><b data-t="v66b">0.6.566.</b> <span data-t="v66">A tidier model picker: search first, the CPU model on top, then this computer's models, then your providers. The same order on the phone.</span></li>
-    <li><b data-t="v65b">0.6.565.</b> <span data-t="v65">A Providers tab with usage for each provider, an engines and tools card in the health page, and the installer tells you when an update was not installed.</span></li>
+    <li><b data-t="v74b">0.6.634.</b> <span data-t="v74">Chats no longer get stuck: Stop ends a chat within 10 seconds even when a step hangs, and a scheduled routine stops its chat at its time limit.</span></li>
+    <li><b data-t="v73b">0.6.633.</b> <span data-t="v73">Night fixes: the local model is never mistaken for a game, and a task that was stopped as stuck is not passed on.</span></li>
+    <li><b data-t="v72b">0.6.632.</b> <span data-t="v72">Every tool call goes through one gate with its own permission, the phone connects over your home network first, chat history stays on the computer, and travel works inside the chat.</span></li>
+    <li><b data-t="v71b">0.6.631.</b> <span data-t="v71">A task router, approval cards with a risk check, watch pairing, editing together, and a guard that pauses heavy work while you play.</span></li>
+    <li><b data-t="v70b">0.6.626.</b> <span data-t="v70">Night work within a budget you set, a PDF router, and a switch to another model when a provider hits its limit.</span></li>
+    <li><b data-t="n11b">Editors.</b> <span data-t="n11">Video, sound, 3D and picture editors that also work from the chat.</span></li>
+    <li><b data-t="n12b">Works while you sleep.</b> <span data-t="n12">In the hours you choose, KesherAI works through its task list on its own branch, and you get a report in the morning. It never publishes anything by itself.</span></li>
+    <li><b data-t="n13b">A watch, and the computer from your phone.</b> <span data-t="n13">A Wear OS app, remote control with the screens off, and the computer's load live on the phone.</span></li>
+    <li><b data-t="n14b">Tighter safety.</b> <span data-t="n14">Plugins and MCP servers run in a sandbox, risky approvals ask you to match a number, and each tool call carries only the permission it needs.</span></li>
     <li><b data-t="n8b">Game engines, from the chat.</b> <span data-t="n8">An engine workspace, a live scene view, scene diffs you approve, material graphs, and a level agent. Unreal, Unity and Godot.</span></li>
     <li><b data-t="n9b">Agents and the lead chat.</b> <span data-t="n9">A task inbox with several providers, helper agents, a manager chat with approval cards, and MCP connectors.</span></li>
     <li><b data-t="n10b">Travel.</b> <span data-t="n10">A flight price board, a Travel page, saved trips and price alerts.</span></li>
@@ -301,7 +310,7 @@ block into the page's <style>, the <section> after <section id="new">,
 
 <section id="screens"><div class="wrap">
   <div class="sec-h reveal"><small data-t="sK">Screens</small><h2 data-t="sH">A look inside</h2><p data-t="sP">Screenshots of the real app, in the language you're reading. Click to enlarge.</p></div>
-  <div class="tabs" id="galTabs"><button type="button" class="on" data-g="desk" data-t="tDesk">Desktop</button><button type="button" data-g="phone" data-t="tPhone">Phone</button></div>
+  <div class="tabs" id="galTabs"><button type="button" class="on" aria-pressed="true" data-g="desk" data-t="tDesk">Desktop</button><button type="button" aria-pressed="false" data-g="phone" data-t="tPhone">Phone</button></div>
   <div class="gal" id="gal"></div>
 </div></section>
 
@@ -328,13 +337,13 @@ pnpm dev     # core server on :7420 + UI on http://localhost:5173</pre>
     <p data-t="oP">Apache-2.0. Documented code in English, so developers anywhere can add plugins, connect new engines or make their own fork. For how it compares with other apps and what comes next, see the comparison doc in the repository.</p></div>
     <div class="cta" style="justify-content:flex-start"><a class="btn pri" href="https://github.com/Deadchu-R/KesherAI" target="_blank" rel="noopener" data-t="oGit">GitHub repository</a><a class="btn" href="https://github.com/Deadchu-R/KesherAI/blob/main/docs/PLUGINS.md" target="_blank" rel="noopener" data-t="oPlug">Write a plugin</a><a class="btn" href="https://github.com/Deadchu-R/KesherAI/blob/main/docs/COMPETITORS.md" target="_blank" rel="noopener" data-t="oComp">How it compares</a></div></div>
   <div class="card reveal"><h3 style="margin-bottom:10px" data-t="rH">Roadmap</h3><ol class="road">
-    <li><b data-t="r1">Foundations</b> ✅</li><li><b data-t="r2">Run without other apps</b> ✅</li><li><b data-t="r3">Coding agent, conversations, projects</b> ✅</li><li><b data-t="r4">Phone app</b> ✅</li><li><b data-t="r7">Tools in the chat, task inbox, lead chat, MCP connectors</b> ✅</li><li><b data-t="r8">Game-engine workspace and travel tools</b> ✅</li>
+    <li><b data-t="r1">Foundations</b> ✅</li><li><b data-t="r2">Run without other apps</b> ✅</li><li><b data-t="r3">Coding agent, conversations, projects</b> ✅</li><li><b data-t="r4">Phone app</b> ✅</li><li><b data-t="r7">Tools in the chat, task inbox, lead chat, MCP connectors</b> ✅</li><li><b data-t="r8">Game-engine workspace and travel tools</b> ✅</li><li><b data-t="r9">Editors, watch app and remote control</b> ✅</li>
     <li><b data-t="r5">Video, audio and pipelines</b> — <span data-t="rNow">in progress</span></li><li><b data-t="r6">Community: more plugins and new categories</b></li></ol></div>
 </div></section>
 </main>
 
-<footer><div class="wrap"><span>KesherAI · <span data-t="fBy">an open-source project by</span> <a href="https://roeetal.com">Roee Tal</a></span><span><a href="updates/" data-t="nUpdates2">Updates</a> · <a href="https://github.com/Deadchu-R/KesherAI/blob/main/LICENSE">Apache-2.0</a> · <a href="https://github.com/Deadchu-R/KesherAI">GitHub</a></span></div></footer>
-<div id="lb" role="dialog" aria-label="Screenshot"><img alt=""></div>
+<footer><div class="wrap"><span>KesherAI · <span data-t="fBy">an open-source project by</span> <a href="https://roeetal.com">Roee Tal</a></span><span><a href="updates/" data-t="nUpdates2">Updates</a> · <a href="api/" data-t="fApi">API reference</a> · <a href="design/" data-t="fDesign">Design boards</a> · <a href="privacy/" data-t="fPriv">Privacy</a> · <a href="https://github.com/Deadchu-R/KesherAI/blob/main/LICENSE">Apache-2.0</a> · <a href="https://github.com/Deadchu-R/KesherAI">GitHub</a></span></div></footer>
+<div id="lb" role="dialog" aria-modal="true" aria-label="Screenshot" tabindex="-1"><img alt="" hidden></div>
 
 <script src="media/media.js"></script>
 <script>
@@ -368,7 +377,7 @@ const HE = {
   sn4p:"מפת חום חודשית של הימים הזולים ביותר, קודם בשקלים, עם סינון לטיסה ישירה ולכרטיסים מפוצלים.",
   nStudy:"לימודים",nNew:"חדש",nScreens:"מסכים",nDownload:"הורדה",nUpdates:"עדכונים",nUpdates2:"עדכונים",pill:"· חינמי וקוד פתוח · Apache-2.0",
   h1a:"AI שעובד בשבילך,",h1b:"במחשב שלך.",
-  lead:"צ'אט שמשתמש במחשב, בדפדפן, במסמכים ובקוד כדי לסיים עבודה, עם מודלים שרצים אצלך. כלים ל-Unreal, Unity ו-Godot, מחירי טיסות בשקלים, והטלפון כשלט רחוק. חינמי וקוד פתוח.",
+  lead:"צ'אט שמשתמש במחשב, בדפדפן, במסמכים ובקוד כדי לסיים עבודה, עם מודלים שרצים אצלך. כלים ל-Unreal, Unity ו-Godot, מחירי טיסות בשקלים, עורכי וידאו, סאונד, תלת־ממד ותמונות, והטלפון והשעון כשלט רחוק. חינמי וקוד פתוח.",
   ctaDl:"הורדה",ctaGit:"הקוד ב-GitHub",ctaSmall:"Windows · macOS · Linux · Android",
   fK:"מה הוא עושה",fH:"אפליקציה אחת לדברים שאתה באמת עושה",fP:"כל חלק עובד בפני עצמו. מפעילים רק את מה שצריך, והכל רץ במחשב שלך.",
   c2h:"צ'אט שמשתמש בכלים",c2p:"מסמכים, דפדפן, אפליקציות במחשב וקוד, עם אישורים לפני צעדים רגישים. מודלים מקומיים, ומודל קטן על המעבד לתשובות מהירות.",
@@ -428,16 +437,33 @@ const HE = {
   c10p:"תוספים, סקילים, פרסונות, מחברי MCP ו-API תואם OpenAI ב-/v1. גיבוי פרויקטים ל-Google Drive או לכל תיקייה מסונכרנת.",
   c11h:"מוכן בשבילך",
   c11p:"בוחר מודלים שמתאימים למחשב שלך ומדרג כל אחד לפי החומרה, עם זמנים משוערים. עובד גם עם שלט, כולל ROG Ally.",
-  v69b:"0.6.569.",
-  v69:"הצ'אט יכול להישאר על מודל המעבד הקטן בזמן משחק, כלי ProBuilder ל-Unity, מחירי טיסות בשקלים קודם, והצעות לעריכה הבאה בעורך הקוד בטלפון.",
-  v68b:"0.6.568.",
-  v68:"הורדות שורדות סגירה של האפליקציה, בורר צ'אט חדש, מנהל דיסק, כפתור בדיקת מודל, כרטיסים בצ'אט המוביל, ולשונית Gemini קוד במשימות. Claude יכול להוסיף משימות מחקר, עיצוב וקוד דרך המחבר.",
-  v67b:"0.6.567.",
-  v67:"עמוד המחקרים מציג כל מחקר, גם כאלה שרצו מתיבת המשימות. תצוגות עיצוב נפתחות במסך מלא עם זום.",
-  v66b:"0.6.566.",
-  v66:"בורר מודלים מסודר יותר: חיפוש קודם, מודל המעבד למעלה, אחריו מודלי המחשב ואז הספקים שלך. אותו סדר בטלפון.",
-  v65b:"0.6.565.",
-  v65:"לשונית ספקים עם שימוש לכל ספק, כרטיס מנועים וכלים בעמוד הבריאות, והמתקין מודיע כשעדכון לא הותקן.",
+  v74b:"0.6.634.",
+  v74:"צ'אטים כבר לא נתקעים: עצירה מסיימת צ'אט תוך 10 שניות גם כשצעד נתקע, ושגרה מתוזמנת עוצרת את הצ'אט שלה בסוף הזמן שלה.",
+  v73b:"0.6.633.",
+  v73:"תיקוני לילה: המודל המקומי כבר לא מזוהה כמשחק, ומשימה שנעצרה כתקועה לא מועברת הלאה.",
+  v72b:"0.6.632.",
+  v72:"כל שימוש בכלי עובר בשער אחד עם הרשאה משלו, הטלפון מתחבר קודם דרך הרשת הביתית, היסטוריית הצ'אטים נשארת במחשב, וטיולים עובדים בתוך הצ'אט.",
+  v71b:"0.6.631.",
+  v71:"נתב משימות, כרטיסי אישור עם בדיקת סיכון, חיבור שעון, עריכה משותפת, ושומר שעוצר עבודה כבדה בזמן משחק.",
+  v70b:"0.6.626.",
+  v70:"עבודת לילה בתקציב שאתה קובע, נתב PDF, ומעבר למודל אחר כשספק מגיע למגבלה.",
+  n11b:"עורכים.",
+  n11:"עורכי וידאו, סאונד, תלת־ממד ותמונות, שעובדים גם מתוך הצ'אט.",
+  n12b:"עובד בזמן שאתה ישן.",
+  n12:"בשעות שבחרת KesherAI עובד על רשימת המשימות בענף נפרד, ובבוקר מחכה לך דוח. הוא אף פעם לא מפרסם שום דבר לבד.",
+  n13b:"שעון, והמחשב מהטלפון.",
+  n13:"אפליקציית Wear OS, שליטה מרחוק כשהמסכים כבויים, והעומס של המחשב בזמן אמת בטלפון.",
+  n14b:"בטיחות הדוקה יותר.",
+  n14:"תוספים ושרתי MCP רצים בארגז חול, אישורים מסוכנים מבקשים להתאים מספר, וכל שימוש בכלי מקבל רק את ההרשאה שהוא צריך.",
+  c12h:"עורכים",
+  c12p:"וידאו עם קיפריימים, כתוביות וחיתוך קטעים שקטים; סאונד עם פסנתר רול ומיקסר; תלת־ממד עם מודיפיירים ועצמות; תמונות עם עקומות, שכבות על כרטיס המסך והסרת רעש.",
+  c13h:"שעון ושליטה מרחוק",
+  c13p:"אפליקציית Wear OS עם אריח ומשימות במבט אחד. מהטלפון אפשר לשלוט במחשב כשהמסכים כבויים, לראות את העומס ולעצור הכול בלחיצה.",
+  r9:"עורכים, אפליקציית שעון ושליטה מרחוק",
+  skip:"דלג לתוכן",
+  fApi:"תיעוד API",
+  fDesign:"לוחות עיצוב",
+  fPriv:"פרטיות",
   n8b:"מנועי משחקים, מתוך הצ'אט.",
   n8:"סביבת עבודה למנוע, תצוגת סצנה חיה, הבדלי סצנה שמאשרים, גרפי חומרים וסוכן שלבים. Unreal, Unity ו-Godot.",
   n9b:"סוכנים וצ'אט מוביל.",
@@ -463,11 +489,16 @@ document.getElementById("lang").onclick = () => { lang = lang === "he" ? "en" : 
 let gTab = "desk";
 function drawGallery() {
   const g = document.getElementById("gal"), list = MEDIA[gTab] || []; g.className = "gal" + (gTab === "phone" ? " phone" : "");
-  g.innerHTML = list.length ? list.map(k => `<figure><img loading="lazy" src="media/${lang}/shots/${gTab === "phone" ? "phone-" : ""}${k}-s.webp" alt="${nm(k)}"><figcaption><b>${nm(k)}</b></figcaption></figure>`).join("") : "";
+  g.innerHTML = list.length ? list.map(k => `<figure tabindex="0" role="button" aria-label="${nm(k)}"><img loading="lazy" src="media/${lang}/shots/${gTab === "phone" ? "phone-" : ""}${k}-s.webp" alt="${nm(k)}"><figcaption><b>${nm(k)}</b></figcaption></figure>`).join("") : "";
 }
-document.getElementById("galTabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; gTab = b.dataset.g; document.querySelectorAll("#galTabs button").forEach(x => x.classList.toggle("on", x === b)); drawGallery(); };
-document.getElementById("gal").onclick = e => { const i = e.target.closest("img"); if (!i) return; const lb = document.getElementById("lb"); lb.querySelector("img").src = i.src.replace("-s.webp", ".webp"); lb.classList.add("on"); };
-document.getElementById("lb").onclick = () => document.getElementById("lb").classList.remove("on");
+document.getElementById("galTabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; gTab = b.dataset.g; document.querySelectorAll("#galTabs button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); }); drawGallery(); };
+let lbFrom = null;
+const lbOpen = f => { const i = f && f.querySelector("img"); if (!i) return; const lb = document.getElementById("lb"), big = lb.querySelector("img"); big.src = i.src.replace("-s.webp", ".webp"); big.alt = i.alt; big.hidden = false; lbFrom = f; lb.classList.add("on"); lb.focus(); };
+const lbClose = () => { const lb = document.getElementById("lb"); if (!lb.classList.contains("on")) return; lb.classList.remove("on"); if (lbFrom) lbFrom.focus(); };
+document.getElementById("gal").onclick = e => lbOpen(e.target.closest("figure"));
+document.getElementById("gal").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { const f = e.target.closest("figure"); if (f) { e.preventDefault(); lbOpen(f); } } };
+document.getElementById("lb").onclick = lbClose;
+document.addEventListener("keydown", e => { if (e.key === "Escape") lbClose(); });
 addEventListener("keydown", e => { if (e.key === "Escape") document.getElementById("lb").classList.remove("on"); });
 /* videos: none for now (the old tours show the app before the redesign) */
 function drawVideos() {}
@@ -505,6 +536,10 @@ function hero() { document.getElementById("heroMedia").innerHTML = `<img src="me
   if (cached) apply(cached);
   if (cached && Date.now() - cached.at < 10 * 60e3) return;
   const get = u => fetch(u, { headers: { Accept: "application/vnd.github+json" } }).then(r => r.ok ? r.json() : null).catch(() => null);
+  /* release.json is written next to this page by the site build after every release, so the version and the files
+     are right even when GitHub's API refuses this visitor (60 requests an hour per address). */
+  fetch("release.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null).then(own => {
+  if (own && (own.ver || own.android)) { own.at = Date.now(); try { localStorage.setItem("kesher-rel-2", JSON.stringify(own)); } catch (e) {} apply(own); return; }
   Promise.all([
     get("https://api.github.com/repos/Deadchu-R/KesherAI/releases?per_page=15"),
     get("https://api.github.com/repos/Deadchu-R/KesherAI/releases/tags/android-latest")
@@ -519,11 +554,12 @@ function hero() { document.getElementById("heroMedia").innerHTML = `<img src="me
     }
     if (and && Array.isArray(and.assets)) {
       const a = and.assets.find(x => x.name === "KesherAI-android.apk");
-      if (a) d.android = { url: a.browser_download_url, size: a.size, date: (and.published_at || "").slice(0, 10) };
+      if (a) d.android = { url: a.browser_download_url, size: a.size, date: (a.updated_at || and.published_at || "").slice(0, 10) };
     }
     if (!d.ver && !d.android) return;
     try { localStorage.setItem("kesher-rel-2", JSON.stringify(d)); } catch (e) {}
     apply(d);
+  });
   });
 })();
 /* scroll reveal */
