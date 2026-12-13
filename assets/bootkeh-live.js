@@ -125,7 +125,7 @@
   const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   // a seat's face: its photo (from the saved players) or its first letter
   const okPic = u => typeof u === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u);
-  const av = (x, cls) => `<span class="bk-avatar${cls ? " " + cls : ""}">${x && okPic(x.photo) ? `<img src="${x.photo}" alt="">` : `<span>${esc((String(x && x.name || "?").trim()[0] || "?").toUpperCase())}</span>`}</span>`;
+  const av = (x, cls) => `<span class="bk-avatar${cls ? " " + cls : ""}">${x && okPic(x.photo) ? `<img src="${x.photo}" alt="">` : `<span>${esc((Array.from(String(x && x.name || "?").trim())[0] || "?").toUpperCase())}</span>`}</span>`;
   // who runs the game, shown to the players so they know who is who
   const stLine = (s, T) => s && s.st && s.st.name ? `<div class="bkp-st">${av(s.st, "sm")}<span>👑 ${T("מספר הסיפורים", "Storyteller")}: <b>${esc(s.st.name)}</b></span></div>` : "";
   const B = () => window.Bootkeh, C = () => window.BKCloud;

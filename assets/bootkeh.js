@@ -2095,7 +2095,7 @@
   }
   function photoFor(name) { const sp = savedFor(name); return sp && sp.photo || ""; }
   function avatarInner(p) {
-    return p && p.photo ? `<img src="${p.photo}" alt="">` : `<span>${esc((String(p && p.name || "?").trim()[0] || "?").toUpperCase())}</span>`;
+    return p && p.photo ? `<img src="${p.photo}" alt="">` : `<span>${esc((Array.from(String(p && p.name || "?").trim())[0] || "?").toUpperCase())}</span>`;
   }
   // choose a photo → square, 112px, JPEG (small enough to keep on the phone and in the game)
   function pickPhoto(id) {

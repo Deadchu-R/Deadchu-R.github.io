@@ -146,7 +146,7 @@
   // =============================================================================================
   // What the bots say (one short line each)
   // =============================================================================================
-  function quoteOf(me) { const d = page(me), t = d && d.info ? String(d.info).replace(/\s+/g, " ").trim() : ""; return t ? "«" + (t.length > 90 ? t.slice(0, 88) + "…" : t) + "»" : ""; }
+  function quoteOf(me) { const d = page(me), t = d && d.info ? String(d.info).replace(/\s+/g, " ").trim() : ""; if (/אין לך מידע|אין מידע|no info/i.test(t)) return ""; return t ? "«" + (t.length > 90 ? t.slice(0, 88) + "…" : t) + "»" : ""; }
   function claimLine(me) {
     const id = claimOf(me), info = infoRole(role(id));
     if (!evilMe(me)) {
