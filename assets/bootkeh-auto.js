@@ -1299,9 +1299,19 @@
       .bka .bk-times .bk-row { flex-wrap: wrap; } .bka .bk-times label { flex: 1 1 150px; }`;
     document.head.appendChild(s);
   }
+  // the picker can be drawn again by other parts of the page before or after this file: check a few times that the
+  // computer mode is still in it, and add it back if it is missing (a slow phone used to lose it)
+  function keepMode(n) {
+    n = n || 0; if (n > 40) return;
+    const ST = window.BKST, box = document.getElementById("bkRunMode");
+    const missing = !ST || !Array.isArray(ST.RUN_MODES) || !ST.RUN_MODES.some(m => m.id === MODE.id) || (box && box.innerHTML && !box.innerHTML.includes("BKST.setMode('" + MODE.id + "')"));
+    if (missing) addMode();
+    setTimeout(() => keepMode(n + 1), n < 10 ? 150 : 600);
+  }
   // on load: put the button in Setup; if the computer was running a game here, bring it back
   function boot() {
     addStyles(); if (!addMode()) addButton();
+    keepMode();
     if (owns()) { document.body.classList.add("bk-auto-on"); setTimeout(() => { if (B() && B().setTab) B().setTab("board"); }, 50); }
     else if (flag() && flag().gid) setFlag(null);   // that game is gone (re-dealt or ended)
   }
