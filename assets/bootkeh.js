@@ -538,6 +538,8 @@
       window.BKLive.openDevAll();   // developer mode: all players of the live game in one tab
     } else if (urlParams.has("tv") && window.BKSheet) {
       window.BKSheet.openTV();   // the roles sheet on a TV (a link that stops working after a few hours)
+    } else if (urlParams.get("g") && urlParams.has("watch") && window.BKWatch) {
+      window.BKWatch.open(urlParams.get("g"));   // the spectator link: watch the game, view only (assets/bootkeh-watch.js)
     } else if (urlParams.get("g") && urlParams.get("join") && window.BKLive) {
       window.BKLive.openLobby(urlParams.get("g"));   // the one link for the whole group
     } else if (urlParams.get("g") && urlParams.get("k")) {
