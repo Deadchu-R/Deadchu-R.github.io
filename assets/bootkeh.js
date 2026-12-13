@@ -1114,6 +1114,9 @@
     // Setup changes: Baron +2 Outsiders, Godfather +1, Fang Gu +1, Vigormortis −1 (assets/bootkeh-rules.js)
     const oDelta = window.BKRules ? window.BKRules.outsiderChange(pickedMinions, pickedDemons) : 0;
     const goodSlots = townsfolkNeeded + outsidersNeeded;
+    // jinx: the Heretic can't be in play with the Baron, Godfather, Lleech, Pit-Hag, Spy or Widow
+    const hereticJinx = [...pickedMinions, ...pickedDemons].some(r => ["baron", "godfather", "lleech", "pit_hag", "spy", "widow"].includes(r.id));
+    if (hereticJinx) outsiderPool.splice(0, outsiderPool.length, ...outsiderPool.filter(r => r.id !== "heretic"));
     outsidersNeeded = Math.max(0, Math.min(outsiderPool.length, goodSlots, outsidersNeeded + oDelta));
     townsfolkNeeded = goodSlots - outsidersNeeded;
 

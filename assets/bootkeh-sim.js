@@ -178,8 +178,9 @@
           const good = pool.filter(s => !evil(s)), fresh = good.filter(s => !tried.includes(s)), pref = evil(me) ? (fresh.length ? fresh : good) : pool, x = rnd(pref.length ? pref : pool);
           targets.push(x); pool = pool.filter(y => y !== x); if (evil(me)) tried.push(x);
         }
-        const ids = B()._state.poolIds || [], roles = [];
+        const ids = (B()._state.poolIds || []).filter(id => !w.kinds || w.kinds.includes((B().getRole(id) || {}).type)), roles = [];
         for (let i = 0; i < (w.once && !targets.length ? 0 : Math.max(0, +w.r || 0)); i++) roles.push(rnd(ids));
+        if (w.bot && w.bot.role) roles.splice(0, roles.length, chance(w.bot.p || 0.5) ? w.bot.role : rnd(ids));   // a public claim: usually the one the rules want
         d.act = { wake: w.id, targets, roles, at: now() }; changed = true;
         const rn = roles.map(id => { const r = B().getRole(id); return r ? (he() ? r.name_he : r.name_en) : id; });
         log("🎯", targets.length || rn.length ? tr(`${nameOf(me)} בחר: ${[...targets.map(nameOf), ...rn].join(", ")}`, `${nameOf(me)} chose: ${[...targets.map(nameOf), ...rn].join(", ")}`) : tr(`${nameOf(me)} ויתר`, `${nameOf(me)} passed`));

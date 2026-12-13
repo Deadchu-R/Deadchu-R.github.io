@@ -153,7 +153,7 @@
       case "pixie": { const t = pick(tf.filter(x => x !== p)); out.truth = t ? say(lang, `התפקיד ${nm(t.role, lang)} במשחק. אם תשכנע את כולם שאתה הוא — תקבל את היכולת שלו כשהוא ימות.`, `The ${nm(t.role, lang)} is in play. If you are "mad" about being it, you gain its ability when it dies.`) : "";
         const fr = pick(pool.filter(x => x.type === "townsfolk" && !players.some(y => y.role.id === x.id))); if (fr) out.lies = [say(lang, `התפקיד ${nm(fr, lang)} במשחק.`, `The ${nm(fr, lang)} is in play.`)]; break; }
       case "grandmother": { const t = pick(players.filter(x => x !== p && GOOD.includes(x.role.type))); out.truth = t ? say(lang, `הנכד/ה שלך: ${t.name}, שהוא ${nm(t.role, lang)}.`, `Your grandchild: ${t.name}, the ${nm(t.role, lang)}.`) : ""; break; }
-      case "alchemist": { const offM = pool.filter(x => x.type === "minion" && !players.some(y => y.role.id === x.id)), m = pick(offM.length ? offM : pool.filter(x => x.type === "minion"));
+      case "alchemist": { const offM = pool.filter(x => x.type === "minion" && !players.some(y => y.role.id === x.id) && !["spy", "widow", "mastermind", "marionette"].includes(x.id)), m = pick(offM.length ? offM : pool.filter(x => x.type === "minion"));
         out.truth = m ? say(lang, `יש לך את היכולת של ${nm(m, lang)}: ${m.ability_he}`, `You have the ${nm(m, lang)} ability: ${m.ability_en}`) : ""; break; }
       case "fortune_teller": out.truth = say(lang, "בכל לילה תבחר שני שחקנים ותגלה אם אחד מהם שד.", "Each night you choose two players and learn if either is a Demon."); break;
       case "seamstress": out.truth = say(lang, "פעם אחת במשחק, בלילה, תבחר שני שחקנים ותגלה אם הם באותו צד.", "Once per game, at night, choose two players: learn if they are the same alignment."); break;

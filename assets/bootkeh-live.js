@@ -368,7 +368,7 @@
   // only 2 players alive → evil wins; the Saint executed → evil wins). Returns {team, why} or null.
   function winState(seats, executedSeat) {
     const ps = players(), alive = seats.filter(s => s.alive), aliveP = ps.filter(p => (seats.find(s => s.seat === p.seat) || {}).alive);
-    if (executedSeat) { const ex = ps.find(p => p.seat === executedSeat); if (ex && ex.role.id === "saint") return { team: "evil", why: tr("הקדוש הוצא להורג.", "The Saint was executed.") }; }
+    if (executedSeat) { const ex = ps.find(p => p.seat === executedSeat); if (ex && ex.role.id === "saint" && !ex.isDrunk && !(ST.dayPoison || []).includes(ex.seat)) return { team: "evil", why: tr("הקדוש הוצא להורג.", "The Saint was executed.") }; }
     const demonAlive = aliveP.some(p => p.role.type === "demon");
     if (!demonAlive) {
       const sw = aliveP.find(p => p.role.id === "scarlet_woman");
@@ -377,6 +377,12 @@
     }
     if (alive.length <= 2) return { team: "evil", why: tr("נשארו רק שני שחקנים חיים.", "Only two players are alive.") };
     return null;
+  }
+  // the Heretic (not drunk or poisoned): whoever wins, loses — for a win declared at once (the Klutz); the computer storyteller checks it itself
+  function hereticFlip(team) {
+    const h = players().find(p => p.role.id === "heretic" && !p.isDrunk && !(ST.dayPoison || []).includes(p.seat)); if (!h || !team) return team;
+    if (ST.win) ST.win.why = (ST.win.why || "") + tr(" אבל הכופר במשחק — מי שניצח מפסיד.", " But the Heretic is in play — whoever wins, loses.");
+    return team === "good" ? "evil" : "good";
   }
   function checkWin(seats, executedSeat) { ST.win = winState(seats || (ST.game || {}).seats || [], executedSeat); render(); }
   async function declareWin(team) {
@@ -731,7 +737,7 @@
       else await tell(seat, tr("היכולת לא עבדה הפעם.", "Your ability didn't work this time."));
     }
     if (id === "klutz" && tp) {
-      if (!bad && tp.alignment === "evil") { ST.win = { team: "evil", why: tr(`${N(p)} (המגושם) בחר ב־${N(tp)}, שהוא רע.`, `${N(p)} (Klutz) chose ${N(tp)}, who is evil.`) }; render(); await declareWin("evil"); }
+      if (!bad && tp.alignment === "evil") { ST.win = { team: "evil", why: tr(`${N(p)} (המגושם) בחר ב־${N(tp)}, שהוא רע.`, `${N(p)} (Klutz) chose ${N(tp)}, who is evil.`) }; render(); if (!(window.BKAuto && window.BKAuto.owns())) await declareWin(hereticFlip("evil")); }
       else await C().setState(ST.gid, { notice: notice(tr(`${N(p)} (המגושם) בחר ב־${N(tp)} — הוא טוב. המשחק ממשיך.`, `${N(p)} (Klutz) chose ${N(tp)} — they are good. The game goes on.`)) });
     }
   }
