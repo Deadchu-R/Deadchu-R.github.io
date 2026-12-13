@@ -1036,7 +1036,8 @@
         else { const l = seats.find(x => x.seat === +ls); if (l) l.alive = false; } } }
     const dies = !!(q && !saved && was);
     let w = null;
-    if (q && was && mmDay) w = { team: q.alignment === "good" ? "evil" : "good", final: true, why: tr(`ביום הנוסף של המוח המתכנן הוצא להורג שחקן ${q.alignment === "good" ? "טוב" : "רע"} — הצוות שלו מפסיד.`, `On the Mastermind's extra day a ${q.alignment} player was executed — their team loses.`) };
+    // on the Mastermind's extra day any execution decides who loses, even of a dead player
+    if (q && mmDay) w = { team: q.alignment === "good" ? "evil" : "good", final: true, why: tr(`ביום הנוסף של המוח המתכנן הוצא להורג שחקן ${q.alignment === "good" ? "טוב" : "רע"} — הצוות שלו מפסיד.`, `On the Mastermind's extra day a ${q.alignment} player was executed — their team loses.`) };
     else if (dies && abil(q) === "goblin" && g.gob && g.gob.seat === q.seat && g.gob.day === day && !pois.includes(q.seat)) w = { team: q.alignment === "good" ? "good" : "evil", why: tr(`${N(q)} הצהיר שהוא הגובלין והוצא להורג — הצוות שלו מנצח.`, `${N(q)} claimed to be the Goblin and was executed — their team wins.`) };
     else if (dies && g.twin && q.seat === g.twin.g && live(g, bySeat(g.twin.e)) && !pois.includes(g.twin.e)) w = { team: "evil", why: tr(`התאום הטוב (${N(q)}) הוצא להורג.`, `The good twin (${N(q)}) was executed.`) };
     if (!w) w = trueWin(seats, !dies || (q.role.id === "saint" && pois.includes(q.seat)) ? null : b.seat);   // a drunk / poisoned Saint loses nothing
@@ -1049,6 +1050,7 @@
     // the Boomdandy: everyone but 3 dies, then the 3 point
     if (dies && abil(q) === "boomdandy" && !pois.includes(q.seat) && !(w && w.team)) { await boom(st, seats, q); return; }
     if (twinBlocks(w)) w = null;   // the night goes on; the shared check will be stopped again in onWin
+    if (w && w.team === "good" && !w.final && g.mm && day <= g.mm.day) w = null;   // the Mastermind's extra day isn't over: go on to the night instead of a win onWin would cancel (that looped forever)
     if (w && w.team) {
       X().mirrorLocal(seats); X().ST.executed = { seat: b.seat, day: st.day || 1 };
       await C().setState(X().ST.gid, { seats, nom: null, notice: X().notice(tr(`${b.name} הוצא/ה להורג.`, `${b.name} was executed.`)) });

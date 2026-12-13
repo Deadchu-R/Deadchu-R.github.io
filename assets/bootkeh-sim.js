@@ -395,8 +395,7 @@
   // who nominates next and whom (null = the day ends): until someone is on the block, the town keeps nominating
   // the strongest suspect; once someone is there, another nomination comes only for a clearly stronger suspect
   function nextNom(st, living, today, noms) {
-    const mmSet = !!(AU().peek && AU().peek().mm);   // (not after the Mastermind's extra day began: the engine can't execute a dead Zombuul then)
-    const cand = living.concat((st.seats || []).filter(s => !s.alive && !mmSet && (truth(s.seat) || {}).role && truth(s.seat).role.id === "zombuul").map(s => s.seat));   // a Zombuul faking death can still be nominated (if the town suspects it)
+    const cand = living.concat((st.seats || []).filter(s => !s.alive && (truth(s.seat) || {}).role && truth(s.seat).role.id === "zombuul").map(s => s.seat));   // a Zombuul faking death can still be nominated (if the town suspects it)
     const by = living.filter(s => !(today.by || {})[s]), onOk = cand.filter(s => !(today.on || {})[s]), b = today.block, cap = Math.min(5, living.length - 1);
     if (!by.length || !onOk.length || noms >= cap) return null;
     const offers = by.map(x => { const o = pickNom(x, onOk); return o && { by: x, on: o.on, v: o.v + (Math.random() - 0.5) * 0.2 }; }).filter(Boolean).sort((a, c) => c.v - a.v);
