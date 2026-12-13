@@ -1001,7 +1001,7 @@
     X().mirrorLocal(seats); X().ST.executed = { seat: by.seat, day: st.day || 1 };
     note(tr(`${N(by)} (תושב) האשים את הבתולה ${N(v)} — הוצא להורג מיד.`, `${N(by)} (Townsfolk) nominated the Virgin ${N(v)} — executed at once.`));
     await C().setState(X().ST.gid, { nom: Object.assign({}, nom, { open: false, result: "virgin" }) });
-    const text = tr(`⚡ ${N(by)} האשים את ${N(v)} — ומוצא/ת להורג מיד!${saved ? " אבל לא מת/ה." : ""}`, `⚡ ${N(by)} nominated ${N(v)} — and is executed at once!${saved ? " But does not die." : ""}`);
+    const text = tr(`⚡ ${N(by)} האשים את ${N(v)} — ו${N(by)} הוא זה שמוצא/ת להורג מיד!${saved ? " אבל לא מת/ה." : ""}`, `⚡ ${N(by)} nominated ${N(v)} — and ${N(by)} is the one executed at once!${saved ? " But does not die." : ""}`);
     if (!saved && by.role.id === "zombuul" && !g.zomb[by.seat]) { g.zomb[by.seat] = "fake"; save(); }
     const w = trueWin(seats, saved ? null : by.seat);
     if (w && w.team) { await C().setState(X().ST.gid, { seats, notice: X().notice(text) }); X().ST.win = w; return true; }   // the game ends: no "night" message first

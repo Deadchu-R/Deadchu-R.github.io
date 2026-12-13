@@ -246,7 +246,11 @@
     const st = ST.game; if (!st || !ST.gid || !B() || !B().liveGame || !B().liveGame()) return;
     const now = Date.now();
     if (st.phase === "day" && st.dayUntil && now > st.dayUntil && !fired["d" + st.dayUntil]) { fired["d" + st.dayUntil] = 1; setPhase("nominate").catch(() => {}); }
-    if (st.phase === "nominate" && st.nom && st.nom.open && st.nom.stage === "defense" && st.nom.defUntil && now > st.nom.defUntil && !fired["v" + st.nom.id]) { fired["v" + st.nom.id] = 1; startVote().catch(() => {}); }
+    if (st.phase === "nominate" && st.nom && st.nom.open && st.nom.stage === "defense" && !fired["v" + st.nom.id]) {
+      // both speeches came in from the phones: give everyone 15 seconds to read them, then open the vote without waiting for the timer
+      const both = st.nom.accText && st.nom.defText; if (both && !fired["b" + st.nom.id]) fired["b" + st.nom.id] = now;
+      if ((st.nom.defUntil && now > st.nom.defUntil) || (both && now - fired["b" + st.nom.id] > 15e3)) { fired["v" + st.nom.id] = 1; startVote().catch(() => {}); }
+    }
   }
   async function startVote() { const n = ST.game && ST.game.nom; if (!n || !n.open || n.stage === "vote") return; await C().setState(ST.gid, { "nom.stage": "vote", notice: notice(tr(`ההצבעה על ${n.onName} נפתחה — הצביעו עכשיו.`, `The vote on ${n.onName} is open — vote now.`)) }); }
   async function addTime(k, sec) { const st = ST.game || {}; if (k === "day") await C().setState(ST.gid, { dayUntil: Math.max(Date.now(), st.dayUntil || 0) + sec * 1e3 });
