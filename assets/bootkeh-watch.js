@@ -286,7 +286,9 @@
       return `<li><small>${tm(a.at)}</small> <b>${nm(a.s)}</b>${r && r.r ? ` (${r.r.ic || ""} ${rname(r.r)})` : ""} ${a.k === "nom" ? T("האשים את", "nominated") : a.k ? T("השתמש ביכולת על", "used an ability on") : "→"} ${what}</li>`; }).join("")}</ul>`, true) : "";
     const book = sec && (sec.book || []).length ? det("book", `📓 ${T("יומן המספר", "The storyteller's notebook")} <small>(${sec.book.length})</small>`, `<ol class="bkw-list">${sec.book.slice().reverse().slice(0, 60).map(b => `<li><small>${esc(b.w)}</small> ${esc(b.x)}</li>`).join("")}</ol>`, false) : "";
 
-    const end = s.phase === "end" ? `<section class="bkp-card bkp-end-card ${esc(s.winner || "")}"><h2>${s.winner === "good" ? T("🏆 הטובים ניצחו!", "🏆 Good wins!") : T("😈 הרעים ניצחו!", "😈 Evil wins!")}</h2>
+    // the game's end: the full summary when the storyteller's device made one (assets/bootkeh-story.js), otherwise who was who
+    const end = s.phase === "end" && s.summary && window.BKStory ? `<section class="bkp-card bkp-end-card ${esc(s.winner || "")}">${(() => { try { return window.BKStory.html(s.summary, isHe, { winner: true }); } catch (e) { return ""; } })()}</section>`
+      : s.phase === "end" ? `<section class="bkp-card bkp-end-card ${esc(s.winner || "")}"><h2>${s.winner === "good" ? T("🏆 הטובים ניצחו!", "🏆 Good wins!") : T("😈 הרעים ניצחו!", "😈 Evil wins!")}</h2>
       <h3>${T("מי היה מי", "Who was who")}</h3><div class="bkp-reveal-list">${(s.reveal || []).map(x => `<div class="${esc(x.align)}"><i>${x.seat}</i><span>${x.icon || ""}</span><b>${esc(short(x.name))}</b><small>${esc(isHe ? x.he : x.en)}</small></div>`).join("")}</div></section>` : "";
 
     const scriptList = (s.script || []).length ? det("script", `📜 ${T("התפקידים במשחק", "Roles in this game")}${s.scriptName ? " · " + esc(s.scriptName) : ""}`, `<ul class="bkw-list">${s.script.map(r => `<li><b>${r.icon || ""} ${esc(isHe ? r.name_he || r.name_en : r.name_en || r.name_he)}</b> <small>${esc(isHe ? r.ability_he || r.ability_en : r.ability_en || r.ability_he)}</small></li>`).join("")}</ul>`, false) : "";
