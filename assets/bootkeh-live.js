@@ -266,7 +266,11 @@
     // for the day: who is poisoned, and whom the Devil's Advocate protects from execution
     const pois = poisonedTonight(), acts = actsTonight();
     ST.dayPoison = pois; ST.daProtect = [];
-    for (const [sx, tg] of Object.entries(acts)) { const q = players().find(x => x.seat === +sx); if (q && q.role.id === "devils_advocate" && q.isAlive !== false && !q.isDrunk && !pois.includes(q.seat)) ST.daProtect.push(...tg); }
+    const prev = ST.prevPick || {}; ST.prevPick = {};
+    for (const [sx, tg] of Object.entries(acts)) { const q = players().find(x => x.seat === +sx); if (!q || q.role.id !== "devils_advocate") continue;
+      const ok = tg.filter(t => !(prev[sx] || []).includes(t));   // the same player as last night does not count
+      if (tg.length) ST.prevPick[sx] = tg.slice();
+      if (q.isAlive !== false && !q.isDrunk && !pois.includes(q.seat)) ST.daProtect.push(...ok); }
     const died = seats.filter(s => ST.deaths[s.seat] && s.alive); died.forEach(s => { s.alive = false; });
     ST.deaths = {}; mirrorLocal(seats);
     const text = died.length ? tr(`בוקר, יום ${st.day}. הלילה ${died.length > 1 ? "מתו" : "מת/ה"}: ${names(died)}.`, `Morning, day ${st.day}. Died tonight: ${names(died)}.`)
@@ -446,6 +450,8 @@
   }
   function wokeList(st) { const run = runState(st); return run.order.map(seat => players().find(p => p.seat === seat)).filter(Boolean); }
   const nameOfSeat = seat => ((players().find(p => p.seat === seat) || {}).name || String(seat)).split(" / ")[0];
+  // the Devil's Advocate may not choose the same player two nights running: whom it chose last night (empty for anyone else)
+  function notAgain(p) { return p && p.role && p.role.id === "devils_advocate" ? ((ST.prevPick || {})[p.seat] || []) : []; }
   function actsTonight() {
     const run = ST.run || { woke: {} }, out = {};
     for (const [seat, id] of Object.entries(run.woke)) { const a = ST.players[seat] && ST.players[seat].act; if (a && a.wake === id) out[seat] = a.targets || []; }
@@ -548,7 +554,7 @@
     const st = ST.game || {}, run = runState(st), first = (st.day || 1) === 1, woke = wokeList(st), p = woke[run.i]; if (!p) return;
     const a = window.BKRules.action(p, first, he() ? "he" : "en"), id = "w" + Date.now();
     run.woke[p.seat] = id; (run.wakeA = run.wakeA || {})[p.seat] = a; render();
-    await C().wake(ST.gid, key(p.seat), { id, n: a.n || 0, r: a.r || 0, kinds: a.kinds || null, self: !!a.self, dead: !!a.dead, once: !!a.once, text: a.text, night: st.day || 1 });
+    await C().wake(ST.gid, key(p.seat), { id, n: a.n || 0, r: a.r || 0, kinds: a.kinds || null, self: !!a.self, dead: !!a.dead, once: !!a.once, not: notAgain(p), text: a.text, night: st.day || 1 });
   }
   async function runSend() {
     const st = ST.game || {}, run = runState(st), woke = wokeList(st), p = woke[run.i]; if (!p) return;
@@ -638,7 +644,7 @@
       run.woke[p.seat] = id; (run.wakeA = run.wakeA || {})[p.seat] = a; ST.bcast.ids[p.seat] = id;
     }
     render();
-    await Promise.all(list.map(({ p, a }) => C().wake(ST.gid, key(p.seat), { id: ST.bcast.ids[p.seat], n: a.n || 0, r: a.r || 0, kinds: a.kinds || null, self: !!a.self, dead: !!a.dead, once: !!a.once, text: a.text, night: st.day || 1 }).catch(e => console.warn(e))));
+    await Promise.all(list.map(({ p, a }) => C().wake(ST.gid, key(p.seat), { id: ST.bcast.ids[p.seat], n: a.n || 0, r: a.r || 0, kinds: a.kinds || null, self: !!a.self, dead: !!a.dead, once: !!a.once, not: notAgain(p), text: a.text, night: st.day || 1 }).catch(e => console.warn(e))));
     toast(list.length ? tr(`🌙 נשלח ל־${list.length} שחקנים לבחור. כשכולם יבחרו — המידע יישלח לכולם.`, `🌙 ${list.length} players were asked to choose. When all have chosen, everyone gets their info.`) : tr("אף אחד לא בוחר הלילה — שולח מידע.", "Nobody chooses tonight — sending info."));
     checkBcast();
   }
@@ -1067,7 +1073,7 @@
     let html = "";
     const w = d.wake, answered = w && d.act && d.act.wake === w.id;
     if (w && !answered) {
-      const seats = ((s && s.seats) || []).filter(x => (w.self || x.seat !== d.seat) && (w.dead ? !x.alive : x.alive || x.seat === d.seat));
+      const seats = ((s && s.seats) || []).filter(x => (w.self || x.seat !== d.seat) && (w.dead ? !x.alive : x.alive || x.seat === d.seat) && !(w.not || []).includes(x.seat));
       const pick = PL.pick || [], rpick = PL.rpick || [], nr = w.r || 0;
       const roleList = ((s && s.script) || []).filter(r => !w.kinds || w.kinds.includes(r.type));
       const done = pick.length === (w.n || 0) && rpick.length === nr, skip = w.once && !pick.length && !rpick.length, any = w.n || nr;

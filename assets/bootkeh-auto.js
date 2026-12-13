@@ -1143,10 +1143,10 @@
     const g = G(), s = X().ST; if (!g) return;
     if (restoredFor !== X().ST.gid) {
       restoredFor = X().ST.gid; const m = g.mirror;
-      if (m) { if (!(s.dayPoison || []).length) s.dayPoison = m.dayPoison || []; if (!(s.daProtect || []).length) s.daProtect = m.daProtect || []; if (!s.executed) s.executed = m.executed || null;
+      if (m) { if (!(s.dayPoison || []).length) s.dayPoison = m.dayPoison || []; if (!(s.daProtect || []).length) s.daProtect = m.daProtect || []; if (!s.executed) s.executed = m.executed || null; if (!s.prevPick) s.prevPick = m.prevPick || {};
         s.spentLocal = Object.assign({}, m.spent || {}, s.spentLocal || {}); (m.used || []).forEach(k => { s[k] = 1; }); }
     }
-    g.mirror = { dayPoison: s.dayPoison || [], daProtect: s.daProtect || [], executed: s.executed || null, spent: s.spentLocal || {}, used: Object.keys(s).filter(k => /^used_/.test(k)) };
+    g.mirror = { dayPoison: s.dayPoison || [], daProtect: s.daProtect || [], executed: s.executed || null, prevPick: s.prevPick || {}, spent: s.spentLocal || {}, used: Object.keys(s).filter(k => /^used_/.test(k)) };
   }
 
   // =============================================================================================
