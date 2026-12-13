@@ -614,7 +614,7 @@
     const live = (D.rooms && D.rooms.day === D.state.day && ["day", "nominate"].includes(D.state.phase) ? D.rooms.list : []).filter(r => r.lines.length && (r.q.length || t0 - r.lines[r.lines.length - 1].at < fresh));
     live.forEach(r => r.members.forEach(m => { roomOf[m] = r.color; }));
     const lines = live.map(r => { const p = r.members.map(m => at(pos[m], n, 40)); if (p.length > 2) p.push(p[0]); return `<polyline points="${p.map(q => q.map(v => v.toFixed(1)).join(",")).join(" ")}" stroke="${r.color}" />`; }).join("");
-    const bubs = Object.entries(D.bub || {}).filter(([, b]) => t0 - b.at < fresh).sort((a, b) => b[1].at - a[1].at).slice(0, 3).map(([s, b]) => {
+    const bubs = Object.entries(D.state.phase === "end" ? {} : D.bub || {}).filter(([, b]) => t0 - b.at < fresh).sort((a, b) => b[1].at - a[1].at).slice(0, 3).map(([s, b]) => {
       const [x, y] = at(pos[s] == null ? 0 : pos[s], n, 21), side = x < 50 ? "l" : "r";
       return `<div class="bks-bub ${side}${b.room ? " priv" : ""}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;${b.room ? `border-color:${(allRooms().find(r => r.id === b.room) || {}).color || ""}` : ""}"><b>${b.room ? "🤫 " : ""}${esc(nameOf(s))}</b>${esc(b.text)}</div>`;
     }).join("");
