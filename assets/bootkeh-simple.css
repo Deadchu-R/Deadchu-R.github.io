@@ -53,7 +53,7 @@ html.bk-mode-simple .bootkeh-seat-node { -webkit-user-select: none; user-select:
   padding: 3.5cqw 4cqw; border-radius: 2.5cqw; border: 2px solid #d4af37; background: rgba(250, 244, 228, .97); color: #2a1a10;
   font: 500 15px/1.32 Rubik, sans-serif; font-size: clamp(12px, 4.6cqw, 22px); text-align: center; overflow-y: auto; box-shadow: 0 0 0 3px rgba(212, 175, 55, .35); }
 /* beats the site-wide dark textarea style (bootkeh-medieval.css) so the writing shows dark on cream */
-.bootkeh-body textarea.bk-sim-cardta, textarea.bk-sim-cardta { background: rgba(250, 244, 228, .98) !important; color: #2a1a10 !important; border: 2px solid #d4af37 !important; border-radius: 2.5cqw !important; }
+.bootkeh-body textarea.bk-sim-cardta, textarea.bk-sim-cardta { background: #faf4e4 !important; background-image: none !important; opacity: 1 !important; color: #2a1a10 !important; border: 2px solid #d4af37 !important; border-radius: 2.5cqw !important; }
 .bk-sim-cardta:focus { outline: none; box-shadow: 0 0 0 3px rgba(230, 196, 99, .8); }
 .bk-sim-cardta::placeholder { color: #8a6a1a; opacity: .8; }
 
