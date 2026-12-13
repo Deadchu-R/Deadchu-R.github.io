@@ -691,6 +691,7 @@
   }
   const tell = (seat, text) => { const k = key(seat); return k ? C().pushInfos(ST.gid, [{ key: k, text, label: phaseName(ST.game || {}, he()) }]) : Promise.resolve(); };
   async function killSeat(seat, text) {
+    if (window.BKAuto && window.BKAuto.owns() && window.BKAuto.dayKill && await window.BKAuto.dayKill(seat, text)) return;   // the computer storyteller: someone who can't die now (Fool, Sailor, Lleech…)
     const st = ST.game || {}, seats = (st.seats || []).map(x => Object.assign({}, x)), s = seats.find(x => x.seat === seat);
     if (s) s.alive = false; mirrorLocal(seats);
     await C().setState(ST.gid, { seats, notice: notice(text) }); checkWin(seats);
@@ -719,7 +720,7 @@
     const bad = p.isDrunk || (ST.dayPoison || []).includes(seat) || p.thinks;   // drunk / poisoned (or only thinks they are it): no effect
     if (cfg.once) { if (isSpent(seat)) { await tell(seat, tr("כבר השתמשת ביכולת הזו (Spent).", "You already used this ability (Spent).")); return; } await markSpent(seat); }
     if (id === "slayer" && tp) {
-      if (!bad && tp.role.type === "demon" && ts && ts.alive) await killSeat(t, tr(`🏹 ${N(p)} (קוטל השדים) ירה ב־${N(tp)} — ${N(tp)} מת!`, `🏹 ${N(p)} (Slayer) shot ${N(tp)} — ${N(tp)} dies!`));
+      if (!bad && (tp.role.type === "demon" || (window.BKAuto && window.BKAuto.looksDemon && window.BKAuto.looksDemon(tp))) && ts && ts.alive) await killSeat(t, tr(`🏹 ${N(p)} (קוטל השדים) ירה ב־${N(tp)} — ${N(tp)} מת!`, `🏹 ${N(p)} (Slayer) shot ${N(tp)} — ${N(tp)} dies!`));
       else await C().setState(ST.gid, { notice: notice(tr(`🏹 ${N(p)} טוען שהוא קוטל השדים וירה ב־${N(tp)}… כלום לא קרה.`, `🏹 ${N(p)} claims Slayer and shoots ${N(tp)}… nothing happens.`)) });
     }
     if (id === "psychopath" && tp) {
