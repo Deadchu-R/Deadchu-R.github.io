@@ -13,6 +13,7 @@ window.__PV={"state":{"phase":"nominate","day":2,"title":"לונדון הווי�
   const doc = { onSnapshot: cb => { enc(window.__PV.sec).then(w => cb({ exists: true, data: () => ({ title: window.__PV.title, lang: "he", expiresAt: { toMillis: () => Date.now() + 3600e3 }, state: window.__PV.state, watch: w }) })); return () => {}; }, update: async () => {} };
   const fb = { app: () => ({ firestore: () => ({ collection: () => ({ doc: () => doc }) }) }) };
   Object.defineProperty(window, "firebase", { get: () => fb, set: () => {}, configurable: false });
-  const C = { ready: Promise.resolve(), ok: true, sim: false };
+  const base = { ready: Promise.resolve(), ok: true, sim: false, saved: () => null };
+  const C = new Proxy(base, { get: (o, k) => k in o ? o[k] : (typeof k === "string" ? () => null : undefined) });
   Object.defineProperty(window, "BKCloud", { get: () => C, set: () => {}, configurable: false });
 })();
