@@ -49,7 +49,8 @@
   // the computer's own timers (seconds): choosing at night, reading the info, voting, the countdown before night 1
   function times() { let t = {}; try { t = JSON.parse(localStorage.getItem("bk_auto_times") || "{}"); } catch (e) {} return { choose: +t.choose || 90, read: +t.read || 40, vote: +t.vote || 40, start: +t.start || 10 }; }
   // change one of the computer's timers
-  function setTime(k, v) { const t = times(); t[k] = Math.max(5, Math.min(900, +v || 0)); try { localStorage.setItem("bk_auto_times", JSON.stringify(t)); } catch (e) {} draw(); }
+  // Save one timer; up to an hour, so slow players (AI agents in a test) still get to answer.
+  function setTime(k, v) { const t = times(); t[k] = Math.max(5, Math.min(3600, +v || 0)); try { localStorage.setItem("bk_auto_times", JSON.stringify(t)); } catch (e) {} draw(); }
 
   const P = () => (B()._state.players || []);
   const bySeat = s => P().find(p => p.seat === +s);
@@ -1225,12 +1226,12 @@
         <button type="button" class="bk-btn" onclick="window.BKAuto.skip()">⏭ ${tr("לצעד הבא עכשיו", "Next step now")}</button></div>
       <details class="bk-lp-sec bk-ie bk-times"><summary><h4>⏱ ${tr("זמנים", "Timers")}</h4><small>${tr(`דיון ${lt.day} דק׳ · בחירה בלילה ${t.choose} שנ׳ · הצבעה ${t.vote} שנ׳`, `talk ${lt.day} min · night choice ${t.choose}s · vote ${t.vote}s`)}</small></summary>
         <div class="bk-row">
-          <label>${tr("דיון ביום (דקות)", "Day talk (minutes)")}<input type="number" min="1" max="60" value="${lt.day}" onchange="window.BKLive.setTime('day', this.value); window.BKAuto.draw()"></label>
-          <label>${tr("נאומים לפני הצבעה (שניות)", "Speeches before a vote (seconds)")}<input type="number" min="10" max="600" value="${lt.def}" onchange="window.BKLive.setTime('def', this.value); window.BKAuto.draw()"></label>
-          <label>${tr("זמן להאשמה הבאה (שניות)", "Time for the next nomination (seconds)")}<input type="number" min="10" max="600" value="${lt.win}" onchange="window.BKLive.setTime('win', this.value); window.BKAuto.draw()"></label>
-          <label>${tr("הצבעה (שניות)", "Voting (seconds)")}<input type="number" min="5" max="600" value="${t.vote}" onchange="window.BKAuto.setTime('vote', this.value)"></label>
-          <label>${tr("בחירה בלילה (שניות)", "Choosing at night (seconds)")}<input type="number" min="10" max="900" value="${t.choose}" onchange="window.BKAuto.setTime('choose', this.value)"></label>
-          <label>${tr("קריאת המידע (שניות)", "Reading the info (seconds)")}<input type="number" min="5" max="600" value="${t.read}" onchange="window.BKAuto.setTime('read', this.value)"></label></div></details>
+          <label>${tr("דיון ביום (דקות)", "Day talk (minutes)")}<input type="number" min="1" max="180" value="${lt.day}" onchange="window.BKLive.setTime('day', this.value); window.BKAuto.draw()"></label>
+          <label>${tr("נאומים לפני הצבעה (שניות)", "Speeches before a vote (seconds)")}<input type="number" min="10" max="3600" value="${lt.def}" onchange="window.BKLive.setTime('def', this.value); window.BKAuto.draw()"></label>
+          <label>${tr("זמן להאשמה הבאה (שניות)", "Time for the next nomination (seconds)")}<input type="number" min="10" max="3600" value="${lt.win}" onchange="window.BKLive.setTime('win', this.value); window.BKAuto.draw()"></label>
+          <label>${tr("הצבעה (שניות)", "Voting (seconds)")}<input type="number" min="5" max="3600" value="${t.vote}" onchange="window.BKAuto.setTime('vote', this.value)"></label>
+          <label>${tr("בחירה בלילה (שניות)", "Choosing at night (seconds)")}<input type="number" min="10" max="3600" value="${t.choose}" onchange="window.BKAuto.setTime('choose', this.value)"></label>
+          <label>${tr("קריאת המידע (שניות)", "Reading the info (seconds)")}<input type="number" min="5" max="3600" value="${t.read}" onchange="window.BKAuto.setTime('read', this.value)"></label></div></details>
       ${window.BKSim && window.BKSim.on() ? "" : `<button type="button" class="bk-btn bk-wide bka-stop" onclick="window.BKAuto.stop()">${tr("עצור את המחשב — אני אהיה מספר הסיפורים", "Stop the computer — I'll be the storyteller")}</button>`}`}
       ${window.BKBots ? window.BKBots.stPanel(true) : ""}
       ${window.BKSim && window.BKSim.on() ? window.BKSim.panel() : ""}

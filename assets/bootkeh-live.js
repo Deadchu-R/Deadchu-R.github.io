@@ -255,9 +255,9 @@
   const nomWindowOpen = st => st && st.phase === "nominate" && !(st.nom && st.nom.open) && (!st.nomUntil || Date.now() <= st.nomUntil + 3000);
   function timesHTML() { const t = times();
     return `<details class="bk-lp-sec bk-ie bk-times"><summary><h4>⏱ ${tr("זמנים", "Timers")}</h4><small>${tr(`דיון ${t.day} דק׳ · הגנה ${t.def} שנ׳ · הצעה ${t.win} שנ׳`, `talk ${t.day} min · defence ${t.def}s · nominate ${t.win}s`)}</small></summary>
-      <div class="bk-row"><label>${tr("דיון ביום (דקות)", "Day talk (minutes)")}<input type="number" min="1" max="60" value="${t.day}" onchange="window.BKLive.setTime('day', this.value)"></label>
-      <label>${tr("נאום האשמה והגנה (שניות)", "Accusation & defence (seconds)")}<input type="number" min="10" max="600" value="${t.def}" onchange="window.BKLive.setTime('def', this.value)"></label>
-      <label>${tr("זמן להצעה הבאה (שניות)", "Time for the next nomination (seconds)")}<input type="number" min="10" max="600" value="${t.win}" onchange="window.BKLive.setTime('win', this.value)"></label></div></details>`; }
+      <div class="bk-row"><label>${tr("דיון ביום (דקות)", "Day talk (minutes)")}<input type="number" min="1" max="180" value="${t.day}" onchange="window.BKLive.setTime('day', this.value)"></label>
+      <label>${tr("נאום האשמה והגנה (שניות)", "Accusation & defence (seconds)")}<input type="number" min="10" max="3600" value="${t.def}" onchange="window.BKLive.setTime('def', this.value)"></label>
+      <label>${tr("זמן להצעה הבאה (שניות)", "Time for the next nomination (seconds)")}<input type="number" min="10" max="3600" value="${t.win}" onchange="window.BKLive.setTime('win', this.value)"></label></div></details>`; }
 
   // Dawn: the storyteller marks who died in the night, then everyone hears it.
   function toggleDeath(seat) { ST.deaths[seat] = !ST.deaths[seat]; render(); }
