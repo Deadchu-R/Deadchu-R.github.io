@@ -179,6 +179,9 @@
   // the character whose ability a player really has (the Philosopher's chosen one; nobody else's "thinks")
   const abil = p => p.role.id === "philosopher" && p.thinks ? p.thinks : p.role.id;
   const fakeAbility = p => !!p.thinks && p.role.id !== "philosopher";   // the Drunk, the Lunatic, the Marionette
+  const CU = () => window.BKCustom;   // custom roles built in the editor (bootkeh-custom.js)
+  // a custom role that acts tonight with nobody choosing (poisons its neighbours, protects itself…)
+  const customAlone = (p, first) => { const r = CU() && CU().get(abil(p)); return !!(r && CU().actsAlone(r, first)); };
   // the nearest living Townsfolk on each side (the No Dashii's neighbours, the Vigormortis' choice)
   function tfNeighbours(g, p) {
     const ps = P(), i = ps.indexOf(p), out = [];
@@ -331,7 +334,7 @@
   function force(seat, n) {
     const p = bySeat(seat), g = G(); if (!p) return;
     const id = abil(p), k = n.wn[seat] || 0;
-    const must = ["imp", "vortox", "vigormortis", "no_dashii", "fang_gu", "shabaloth", "pukka", "lleech", "zombuul"].includes(id) || (id === "po" && g.po[seat]);
+    const must = ["imp", "vortox", "vigormortis", "no_dashii", "fang_gu", "shabaloth", "pukka", "lleech", "zombuul"].includes(id) || (id === "po" && g.po[seat]) || !!(CU() && CU().mustKill(CU().get(id)));
     if (must && k && live(g, p)) {
       let left = P().filter(q => alive(q) && q !== p); const t = [];
       for (let i = 0; i < k && left.length; i++) { const q = rnd(left); t.push(q.seat); left = left.filter(x => x !== q); }
@@ -360,7 +363,7 @@
       if (nb.length === 2 && nb.every(q => q.alignment === "good")) nb.forEach(q => E.noDie.push(q.seat));
     }
     const list = P().map(p => ({ p, c: choice(n, p.seat), o: order(p, first) }))
-      .filter(x => x.c || ["gossip", "tinker"].includes(abil(x.p)))
+      .filter(x => x.c || ["gossip", "tinker"].includes(abil(x.p)) || customAlone(x.p, first))
       .sort((x, y) => (x.o || 99) - (y.o || 99));
     for (const { p, c } of list) {
       const id = abil(p), t = (c && c.targets) || [], rr = (c && c.roles) || [], up = live(E.g, p) || kept(E.g, p);
@@ -368,6 +371,8 @@
       if (p.role.id === "lunatic") { if (!first && t.length) P().filter(d => d.role.type === "demon" && live(E.g, d)).forEach(d => msg(d.seat, `🌙 חולה הירח (${N(p)}) בחר הלילה: ${t.map(s => N(bySeat(s))).join(", ")}.`, `🌙 The Lunatic (${N(p)}) chose tonight: ${t.map(s => N(bySeat(s))).join(", ")}.`)); continue; }
       const bad = isSick(p);
       if (p.role.type === "demon" && E.exo.includes(p.seat)) continue;
+      const cr = CU() && CU().get(id);
+      if (cr) { CU().autoNight(p, cr, t, { T, first, bad, players: P(), live: q => live(E.g, q), poison: (s, f, u) => addSt(E, s, f, u), protect: s => E.protD.push(s), die: (s, src, why) => die(E, s, src, why), say }); continue; }   // a custom role: its blocks, by the same rules
       if (bad && ["sailor", "innkeeper", "courtier", "exorcist", "poisoner", "monk", "pit_hag", "witch", "butler", "imp", "pukka", "zombuul", "shabaloth", "po", "fang_gu", "vigormortis", "no_dashii", "vortox", "lleech", "al_hadikhia", "godfather", "assassin", "gossip", "professor", "tinker"].includes(id)) {
         if (t.length || rr.length) say(`${N(p)} (${rname(p.role)}) שיכור/מורעל — היכולת לא עבדה.`, `${N(p)} (${rname(p.role)}) is drunk/poisoned — no effect.`);
         if (id === "po" && !t.length) E.g.po[p.seat] = true;
@@ -482,6 +487,7 @@
     for (const [ls, host] of Object.entries(g.lleech)) if (host === q.seat) { const l = bySeat(ls); if (l && live(g, l)) { say(`המארח של הלי'ץ' מת — הלי'ץ' (${N(l)}) מת איתו.`, `The Lleech's host died — the Lleech (${N(l)}) dies too.`); kill(l.seat, tr("המארח מת", "its host died")); } }
     if (q.role.id === "moonchild") { g.moon = { seat: q.seat, ok: !sick(g, q, T), target: null, id: null, from: T }; }
     if (q.role.id === "barber" && !sick(g, q, T)) { g.barber = { night: Math.ceil(T / 2) }; say(`הספר (${N(q)}) מת — הלילה השד יכול להחליף בין התפקידים של שני שחקנים.`, `The Barber (${N(q)}) died — tonight the Demon may swap two players' characters.`); }
+    if (CU()) CU().onDeath(q, { players: P(), live: x => live(g, x), sick: x => sick(g, x, T), kill, poison: s => g.st.push({ seat: s, from: T, until: T % 2 ? T + 2 : T + 1 }), say: (h, e) => say(h, e) });   // a custom role's "when it dies" block
     if (q.role.id === "sweetheart" && !sick(g, q, T)) { const d = rnd(P().filter(x => x !== q && live(g, x))); if (d) { g.st.push({ seat: d.seat, from: T, until: FOREVER }); say(`האהובה מתה — ${N(d)} שיכור מעכשיו.`, `The Sweetheart died — ${N(d)} is drunk from now on.`); } }
   }
   // a storyteller choice from bootkeh-rules.js (Pit-Hag, Snake Charmer, Gambler, Philosopher, Cerenovus, Dreamer): the rules' default
@@ -572,7 +578,7 @@
   // a Ravenkeeper killed tonight wakes to choose
   async function ravenWake(n, st, first) {
     n.stage = "info";
-    const rk = !first && n.deaths.filter(s => !(n.E.fake || []).includes(s)).map(bySeat).find(q => q && R().shown(q).id === "ravenkeeper");
+    const rk = !first && n.deaths.filter(s => !(n.E.fake || []).includes(s)).map(bySeat).find(q => q && (R().shown(q).id === "ravenkeeper" || (CU() && CU().ravenLike(R().shown(q)))));
     if (!rk || !X().key(rk.seat)) { save(); return; }
     const a0 = R().action(rk, false, lang()), id = "w" + now() + "_rk";
     n.raven = { seat: rk.seat, id }; n.until = now() + times().choose * 1000; n.stage = "raven"; save();
@@ -591,6 +597,11 @@
     const g = G(), up = q => live(g, q) && !n.deaths.includes(q.seat) || (n.E && (n.E.fake || []).includes(q.seat));
     const neigh = q => { const ring = ps.filter(x => up(x) || x === q), i = ring.indexOf(q); return ring.length < 2 ? [] : [ring[(i + ring.length - 1) % ring.length], ring[(i + 1) % ring.length]].filter((x, k, arr) => x !== q && arr.indexOf(x) === k); };
     const lie = (truth, opts) => { const o = opts.filter(x => x !== truth); return o.length ? rnd(o) : truth; };
+    const cr = CU() && CU().get(id);
+    if (cr) {   // a custom role: the info its blocks give (null = the dealt night-1 info)
+      const t = CU().autoInfo(p, cr, tg, { first, bad, reg: q => reg(q, memo), sick: q => sick(g, q, TN(n.day)), live: up, players: ps, pool: pool(), raven: !!(n.raven && n.raven.seat === p.seat) });
+      return t != null ? t : (CU().chooses(cr, first) || !first ? "" : null);
+    }
     if (id === "empath" && (!first || odd || bad)) { const k = neigh(p).filter(q => reg(q, memo).evil).length, v = bad ? lie(k, [0, 1, 2]) : k; return tr(`מספר השכנים הרעים החיים שלך: ${v}.`, `Evil living neighbours: ${v}.`); }
     if (id === "yes_dashii") { const T = TN(n.day), hit = neigh(p).filter(q => reg(q, memo).type === "townsfolk").some(q => sick(g, q, T)), v = bad ? !hit : hit;   // only the 2 living seats right beside it, and only if they register as Townsfolk
       return v ? tr("כן — אחד משכניך הצמודים תושב עיירה מורעל או שיכור.", "Yes — one of your adjacent Townsfolk neighbours is poisoned or drunk.") : tr("לא — אין לידך תושב עיירה מורעל או שיכור.", "No — no adjacent Townsfolk neighbour is poisoned or drunk."); }
@@ -840,7 +851,7 @@
       if (!a.noms[nom.id]) {
         a.noms[nom.id] = 1; save(); track(g, "nomBy", st.day || 1, nom.by);
         const gob = bySeat(nom.on); if (gob && gob.role.id === "goblin" && alive(gob)) await askDay(g, "goblin", gob, st.day || 1, { n: 1, self: true, text: tr("הואשמת. להצהיר בפומבי ”אני הגובלין”? (בחר את עצמך כדי להצהיר) — אם תוצא להורג היום, הרעים מנצחים.", "You were nominated. Publicly claim “I am the Goblin”? (Choose yourself to claim) — if you are executed today, evil wins.") });
-        if (await virgin(a, st, nom)) return; if (await witched(st, nom)) return;
+        if (await virgin(a, st, nom)) return; if (await witched(st, nom)) return; await customNominated(a, st, nom);
       }
       if (nom.stage !== "vote") return;   // speeches: bootkeh-live.js opens the vote when their timer ends
       if (!nom.voteUntil) { await C().setState(X().ST.gid, { "nom.voteUntil": now() + times().vote * 1000 }); return; }
@@ -871,6 +882,26 @@
     X().ST.win = trueWin(seats);
     return false;   // the nomination goes on
   }
+  // A custom role with a "when nominated" block was nominated: its nominator may die, or be poisoned / drunk
+  async function customNominated(a, st, nom) {
+    const q = bySeat(nom.on), by = bySeat(nom.by), g = G(), day = st.day || 1, T = TD(day);
+    if (!CU() || !q || !by) return;
+    a.cnom = a.cnom || {};
+    const o = CU().onNominated(q, { by, used: !!a.cnom[q.seat], sick: x => sick(g, x, T) || (X().ST.dayPoison || []).includes(x.seat), reg: x => reg(x) });
+    if (!o) return;
+    a.cnom[q.seat] = 1; save();
+    const nmq = rname(q.role);
+    if (!o.fire) { note(tr(`${N(q)} (${nmq}) הואשם — לא קרה כלום.`, `${N(q)} (${nmq}) was nominated — nothing happens.`)); return; }
+    if (o.effect !== "kill") { g.st.push({ seat: by.seat, from: T, until: T + 2 }); save(); note(tr(`${N(by)} האשים את ${nmq} — ${o.effect === "poison" ? "מורעל" : "שיכור"} עד מחר בערב.`, `${N(by)} nominated the ${nmq} — ${o.effect === "poison" ? "poisoned" : "drunk"} until tomorrow's dusk.`)); return; }
+    if (dayProtected(by, st)) { note(tr(`${N(by)} האשים את ${nmq} — אבל לא מת.`, `${N(by)} nominated the ${nmq} — but does not die.`)); return; }
+    note(tr(`${N(by)} האשים את ${nmq} — מת.`, `${N(by)} nominated the ${nmq} — they die.`));
+    const seats = (st.seats || []).map(s => Object.assign({}, s)), s = seats.find(x => x.seat === by.seat); if (s) s.alive = false;
+    if (by.role.id === "zombuul" && !g.zomb[by.seat]) g.zomb[by.seat] = "fake";
+    X().mirrorLocal(seats); (g.dayDeaths = g.dayDeaths || []).push(by.seat); save();
+    await C().setState(X().ST.gid, { seats, notice: X().notice(tr(`💀 ${N(by)} האשים את ${N(q)} — ומת מיד.`, `💀 ${N(by)} nominated ${N(q)} — and dies at once.`)) });
+    await dayDeath(by, st);
+    X().ST.win = X().ST.win || trueWin(seats);
+  }
   // The Virgin: the first time she is nominated, a Townsfolk who nominated her is executed at once and the day ends
   async function virgin(a, st, nom) {
     const v = bySeat(nom.on), by = bySeat(nom.by), g = G();
@@ -899,7 +930,7 @@
     if (!exec) {
       const left = (st.seats || []).filter(s => s.alive).length + Object.values(g.zomb).filter(v => v === "fake").length;
       const mayor = P().find(p => abil(p) === "mayor" && alive(p) && !pois.includes(p.seat));
-      if (mayor && left === 3) { X().ST.win = { team: "good", why: tr("נשארו 3 שחקנים, ראש העיר חי ואף אחד לא הוצא להורג.", "3 players are left, the Mayor is alive and nobody was executed.") }; return; }
+      if (mayor && left === 3) { X().ST.win = { team: "good", mayor: true, why: tr("נשארו 3 שחקנים, ראש העיר חי ואף אחד לא הוצא להורג.", "3 players are left, the Mayor is alive and nobody was executed.") }; return; }
       if (P().some(p => p.role.id === "vortox" && live(g, p) && !pois.includes(p.seat))) { X().ST.win = { team: "evil", why: tr("אף אחד לא הוצא להורג, והוורטוקס חי.", "Nobody was executed while the Vortox lives.") }; return; }
       note(tr("בסוף היום אף אחד לא הוצא להורג.", "At the end of the day nobody was executed."));
       await LV().endDay(false); return;
@@ -988,8 +1019,8 @@
   // A team won — or the Demon died and the Scarlet Woman takes over (in secret, the game goes on)
   async function onWin(a) {
     let w = X().ST.win; const g = G(), st = X().ST.game || {};
-    // a Zombuul that only looks dead is still alive: the game goes on
-    if (w && w.team && Object.values(g.zomb).includes("fake") && !/saint|הקדוש/i.test(w.why || "")) { w = trueWin(st.seats || []); X().ST.win = w; if (!w) return; }
+    // a Zombuul that only looks dead is still alive: the game goes on (the Mayor's win already counted it as alive)
+    if (w && w.team && !w.mayor && Object.values(g.zomb).includes("fake") && !/saint|הקדוש/i.test(w.why || "")) { w = trueWin(st.seats || []); X().ST.win = w; if (!w) return; }
     // a Saint who was drunk or poisoned when executed: evil doesn't win
     const ex = X().ST.executed, sp = ex && bySeat(ex.seat);
     if (w && w.team === "evil" && /saint|הקדוש/i.test(w.why || "") && sp && sp.role.id === "saint" && sick(g, sp, TD(ex.day))) { note(tr("הקדוש הוצא להורג, אבל היה שיכור/מורעל — הרעים לא מנצחים.", "The Saint was executed while drunk/poisoned — evil doesn't win.")); w = trueWin(st.seats || []); X().ST.win = w; if (!w) return; }

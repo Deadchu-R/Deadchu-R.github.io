@@ -230,6 +230,7 @@
           const raw = atob(match[1]);   // the link is UTF-8 (sendSms), so Hebrew names come back whole
           let txt = raw; try { txt = decodeURIComponent(escape(raw)); } catch (_) {}
           const decoded = JSON.parse(txt);
+          if (decoded.cr && window.BKCustom) window.BKCustom.adopt(decoded.cr);   // a custom role made on the storyteller's device
           const role = getRole(decoded.roleId) || getRole("empath");
           player = {
             id: playerId,
@@ -856,8 +857,8 @@
                 const isSelected = state.customRoles.includes(r.id);
                 return `
                   <div class="bk-role-chip ${cat} ${isSelected ? 'selected' : ''}" id="chip-${r.id}" onclick="window.Bootkeh.toggleRoleSelection('${r.id}')" title="${esc(state.lang === 'he' ? r.ability_he : r.ability_en)}">
-                    <span>${r.icon}</span>
-                    <span>${esc(state.lang === "he" ? r.name_he : r.name_en)}</span>
+                    <span>${r.custom && r.image ? `<img class="bk-chip-img" src="${esc(r.image)}" alt="">` : r.icon}</span>
+                    <span>${esc(state.lang === "he" ? r.name_he : r.name_en)}${r.custom ? " ✨" : ""}</span>
                   </div>
                 `;
               }).join("")}
@@ -959,7 +960,7 @@
       ${picked.length ? kinds.concat([["traveller", 0, "נוסעים", "Travellers"], ["fabled", 0, "אגדיים", "Fabled"]]).map(([k, need, h, e]) => {
         const rs = picked.filter(r => r.type === k); if (!rs.length) return "";
         return `<div class="bk-picked-group"><small class="${k}">${he ? h : e} ${rs.length}${need ? "/" + need : ""}</small>
-          <div>${rs.map(r => `<button type="button" class="bk-picked-chip ${k}" onclick="window.Bootkeh.toggleRoleSelection('${r.id}')" title="${he ? "הסר" : "Remove"}">${r.icon} ${esc(he ? r.name_he : r.name_en)} <i>×</i></button>`).join("")}</div></div>`;
+          <div>${rs.map(r => `<button type="button" class="bk-picked-chip ${k}" onclick="window.Bootkeh.toggleRoleSelection('${r.id}')" title="${he ? "הסר" : "Remove"}">${r.custom && r.image ? `<img class="bk-chip-img" src="${esc(r.image)}" alt="">` : r.icon} ${esc(he ? r.name_he : r.name_en)} <i>×</i></button>`).join("")}</div></div>`;
       }).join("") : `<p class="bk-picked-empty">${he ? "עוד לא נבחרו תפקידים. חפש ולחץ על תפקיד כדי להוסיף אותו — או “תפקידים אקראיים”." : "No roles picked yet. Search and tap a role to add it — or use Random roles."}</p>`}
       ${dealt && dealt < n ? `<p class="bk-picked-empty">${he ? `לחלוקה צריך לפחות ${n} תפקידים (חסרים ${n - dealt}).` : `Dealing needs at least ${n} roles (${n - dealt} more).`}</p>` : ""}`;
   }
@@ -1621,6 +1622,7 @@
       seat: p.seat,
       name: p.name,
       roleId: r.id,
+      cr: window.BKCustom && r.custom ? window.BKCustom.compact(r) : undefined,   // a custom role travels with the link (its text, not its picture)
       alignment: p.alignment,
       info: p.firstNightInfo
     }))));
@@ -1941,6 +1943,7 @@
       seat: p.seat,
       name: p.name,
       roleId: r.id,
+      cr: window.BKCustom && r.custom ? window.BKCustom.compact(r) : undefined,   // a custom role travels with the link (its text, not its picture)
       alignment: p.alignment,
       info: p.firstNightInfo
     }))));

@@ -26,12 +26,16 @@
     return typeof x === "object" ? Object.assign({ id: id || "" }, x) : { id: id };
   }
 
+  const DATA = /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/;   // a small picture uploaded in the custom-role editor
+
   /** The picture address for a role, or "" when it has none yet. */
   function src(x) {
+    if (x && typeof x === "object" && DATA.test(String(x.image || ""))) return String(x.image);   // a custom role's own uploaded picture
     const r = roleOf(x);
     if (!r || !r.id) return "";
     const own = r.image ? String(r.image) : "";
     if (/^https:\/\//i.test(own)) return own;
+    if (DATA.test(own)) return own;
     const list = window.BOOTKEH_ART || {};
     const file = own || list[r.id] || "";
     if (!file || !/^[\w.-]+(\?v=[\w]+)?$/.test(file)) return "";   // only plain file names inside the roles folder

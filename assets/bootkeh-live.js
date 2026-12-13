@@ -300,6 +300,8 @@
     const s = (st.seats || []).find(x => x.seat === on), b = (st.seats || []).find(x => x.seat === by);
     const byP = { ...today.by, [by]: true }, onP = { ...today.on, [on]: true };
     const virgin = players().find(p => p.seat === on && p.role.id === "virgin");
+    const cn = players().find(p => p.seat === on && p.role.custom && p.role.blocks && p.role.blocks.when === "nominated");   // a custom role with a "when nominated" block
+    if (cn) ST.msg = tr(`👁 ${cn.role.name_he} הואשם: ${cn.role.ability_he}`, `👁 The ${cn.role.name_en} was nominated: ${cn.role.ability_en}`);
     if (virgin) ST.msg = tr("👁 הבתולה הואשמה — אם זו הפעם הראשונה והמאשים הוא תושב (לא שיכור/מורעל), המאשים מוצא להורג מיד.", "👁 The Virgin was nominated — if this is the first time and the nominator is a Townsfolk, the nominator is executed immediately.");
     await C().setState(ST.gid, { phase: "nominate", today: { ...today, by: byP, on: onP }, nomUntil: null, nom: { id: "m" + Date.now(), by, on, byName: b ? b.name : "", onName: s ? s.name : "", open: true, manual: {}, result: null,
       stage: "defense", defUntil: Date.now() + times().def * 1e3, accText: "", defText: "" },

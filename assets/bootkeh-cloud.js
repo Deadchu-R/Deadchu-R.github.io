@@ -57,6 +57,7 @@
     // the shared, public part of the game (phase, who is alive, the current accusation, announcements)
     // a small photo (≤ ~12KB data URL from the saved players) so everyone sees who is who
     const pic = u => (typeof u === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(u) && u.length < 16000) ? u : "";
+    const cimg = r => (r && r.custom && typeof r.image === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(r.image) && r.image.length < 120000) ? r.image : "";   // a custom role's uploaded picture
     const seats = players.map(p => ({ seat: p.seat, name: String(p.name || "").slice(0, 60), alive: p.alive !== false, ghost: true, photo: pic(p.photo) }));
     b.set(db.collection("bk_games").doc(gameId), { owner: uid, title: String(title || "").slice(0, 120), createdAt: FV.FieldValue.serverTimestamp(), expiresAt: exp,
       lang: lang || "he", state: { phase: "lobby", day: 1, seats, nom: null, notice: null, rev: 1 },
@@ -64,14 +65,14 @@
       // the roles that can be in this game (public in Blood on the Clocktower) — shown to players in a pull-out list
       scriptName: String(sc.name || "").slice(0, 80), scriptAuthor: String(sc.author || "").slice(0, 60),
       script: (sc.roles || []).slice(0, 40).map(r => ({ id: r.id, icon: r.icon || "", type: r.type || "", name_he: r.name_he || "", name_en: r.name_en || "",
-        ability_he: String(r.ability_he || "").slice(0, 400), ability_en: String(r.ability_en || "").slice(0, 400) })) });
+        ability_he: String(r.ability_he || "").slice(0, 400), ability_en: String(r.ability_en || "").slice(0, 400), image: cimg(r) })) });
     for (const p of players) {
       const key = rid(16); keys[p.seat] = key;
       const r = p.role || {};
       b.set(db.collection("bk_games").doc(gameId).collection("p").doc(key), {
         owner: uid, expiresAt: exp, seat: p.seat, name: String(p.name || "").slice(0, 60), lang: lang || "he", title: String(title || "").slice(0, 120),
         roleId: r.id || "", icon: r.icon || "", type: r.type || "", name_en: r.name_en || "", name_he: r.name_he || "",
-        ability_en: r.ability_en || "", ability_he: r.ability_he || "", alignment: p.alignment || "good", info: String(p.info || "").slice(0, 2000),
+        ability_en: r.ability_en || "", ability_he: r.ability_he || "", image: cimg(r), alignment: p.alignment || "good", info: String(p.info || "").slice(0, 2000),
         log: p.info ? [{ label: lang === "en" ? "Night 1" : "לילה 1", text: String(p.info).slice(0, 2000), at: Date.now() }] : [],
         vote: null, defense: null,
         wake: null, act: null, seen: null,
@@ -159,7 +160,7 @@
   C.setRole = async (gameId, key, r, alignment) => {
     await storyteller();
     await db.collection("bk_games").doc(gameId).collection("p").doc(key).update({ roleId: r.id || "", icon: r.icon || "", type: r.type || "", name_en: r.name_en || "", name_he: r.name_he || "",
-      ability_en: r.ability_en || "", ability_he: r.ability_he || "", alignment: alignment || "good", updatedAt: FV.FieldValue.serverTimestamp() });
+      ability_en: r.ability_en || "", ability_he: r.ability_he || "", image: (r && r.custom && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(r.image || "")) && String(r.image).length < 120000) ? r.image : "", alignment: alignment || "good", updatedAt: FV.FieldValue.serverTimestamp() });
   };
   // Player: "Got it" — they saw their latest info (the storyteller sees a ✓ and moves on).
   C.seen = async (gameId, key, infoAt) => {
