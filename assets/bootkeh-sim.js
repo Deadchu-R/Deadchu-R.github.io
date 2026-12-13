@@ -54,7 +54,7 @@
     });
   }
   // add a line to the live log
-  function log(icon, text) { if (!D) return; D.L.push({ at: now(), icon, text: String(text) }); if (D.L.length > 400) D.L.splice(0, D.L.length - 400); keep(); }
+  function log(icon, text, who) { if (!D) return; D.L.push(Object.assign({ at: now(), icon, text: String(text) }, who ? { who } : {})); if (D.L.length > 400) D.L.splice(0, D.L.length - 400); keep(); }
   const pg = key => D && D.p[key];
   const nameOf = seat => { const d = D && Object.values(D.p).find(x => x.seat === +seat); return d ? String(d.name).split(" / ")[0] : "#" + seat; };
   // write one dotted key ("nom.voteUntil") into an object
@@ -190,7 +190,8 @@
       const cl = clarity(s.seat); ev += (cl < 0 ? Math.max(0.25, 1 - 0.25 * day) : 1) * cl * bad;
     }
     const clash = clashOf(x) ? (evil(x) ? 0.18 : 0.06) : 0;   // two players claim the same role: the town checks both, and the liar's story falls apart sooner
-    return (c[x] = Math.max(0, Math.min(1, 0.35 + 0.3 * town + TALK_K * ev + lie + clash)));
+    const caught = (D.caught || {})[x] ? 0.25 : 0, stand = (D.heardStand || {})[x] ? (evil(x) ? 0.05 : -0.05) : 0;   // a lie caught in private, and what the stand told the table
+    return (c[x] = Math.max(0, Math.min(1, 0.35 + 0.3 * town + TALK_K * ev + lie + clash + caught + stand)));
   }
   const TALK_K = 0.5;
   // a good bot's view after cross-checking its own info against what the others claim: the more the script can lie, and the longer
@@ -215,18 +216,36 @@
     }
     return best == null ? null : { on: best, v: top };
   }
-  // ---- the day's talk (rules-based): role claims, shared info, contradictions, and accusations with a reason ----
+  // ---- the day's talk (rules-based): who each bot is, role claims, private talks in side rooms, info passing and reasoned accusations ----
   const roleName = id => { const r = id && B().getRole(id); return r ? (he() ? r.name_he : r.name_en) : "?"; };
-  // the role a player says they are: good players their own (as they see it), evil players a bluff (the Demon gets roles not in play; a Minion guesses and may clash)
+  // each bot's character for this game: how much it talks, how hard it accuses, how much it trusts, how well it lies, and its voice
+  function per(seat) {
+    const m = D.per = D.per || {};
+    if (!m[seat]) { const r = Math.random; m[seat] = { talk: r(), aggr: r(), trust: r(), lie: r(), voice: Math.floor(r() * 3) }; }
+    return m[seat];
+  }
+  // a line in one of several wordings, never the same wording twice in a row for that kind of line (variants are [he, en] pairs)
+  function V(key, vars, seat) {
+    const u = D.vU = D.vU || {}, used = u[key] = u[key] || [];
+    let free = vars.map((_, i) => i).filter(i => !used.includes(i)); if (!free.length) { used.length = 0; free = vars.map((_, i) => i); }
+    const i = rnd(free); used.push(i); let t = tr(vars[i][0], vars[i][1]);
+    if (seat != null && per(seat).voice === 2 && Math.random() < 0.3) t = tr(rnd(["חברים, ", "שמעו, ", "בשם המגדל, "]), rnd(["Friends, ", "Listen, ", "By the tower, "])) + t;   // the theatrical ones
+    return t;
+  }
+  // the role a player says they are: good players their own (as they see it), evil players a bluff (the Demon gets roles not in play; a Minion guesses and may clash; a poor liar guesses more)
   function claimOf(seat) {
     const c = D.claims = D.claims || {};
     if (c[seat]) return c[seat];
     if (!evil(seat)) return (c[seat] = shownId(seat));
+    const used = new Set(Object.values(c)), pool = bluffPool(seat, true).filter(id => !used.has(id));
+    return (c[seat] = rnd(pool.length ? pool : bluffPool(seat, false)));
+  }
+  // townsfolk an evil player could claim (only those not in play when it knows them)
+  function bluffPool(seat, careful) {
     const inPlay = new Set((B()._state.players || []).flatMap(p => [p.role && p.role.id, shownId(p.seat)]));
-    const used = new Set(Object.values(c)), tf = (B()._state.poolIds || []).filter(id => (B().getRole(id) || {}).type === "townsfolk");
-    const knows = ((truth(seat) || {}).role || {}).type === "demon" || noise("knows", seat) < 0.5;
-    const pool = (knows ? tf.filter(id => !inPlay.has(id)) : tf).filter(id => !used.has(id));
-    return (c[seat] = rnd(pool.length ? pool : tf));
+    const tf = (B()._state.poolIds || []).filter(id => (B().getRole(id) || {}).type === "townsfolk");
+    const knows = ((truth(seat) || {}).role || {}).type === "demon" || noise("knows", seat) < 0.25 + 0.5 * per(seat).lie;
+    return careful && knows ? tf.filter(id => !inPlay.has(id)) : tf;
   }
   // has the player said their role out loud yet?
   const said = seat => !!(D.said || {})[seat];
@@ -238,49 +257,166 @@
   // a player's latest info, in a few words, to quote
   function quoteOf(seat) {
     const d = pg(keyOf(seat)), t = d && d.info ? String(d.info).replace(/\s+/g, " ").trim() : "";
+    if (/אין לך מידע|no info/i.test(t)) return "";   // "no info tonight" isn't worth quoting
     return t ? "«" + (t.length > 90 ? t.slice(0, 88) + "…" : t) + "»" : "";
+  }
+  // the good player an evil bot frames today (the one it most wants gone)
+  function frameOf(seat) {
+    const f = D.frame = D.frame || {}, day = D.state.day || 1;
+    if (f[seat] && f[seat].day === day) return f[seat].on;
+    const living = (D.state.seats || []).filter(s => s.alive && s.seat !== seat).map(s => s.seat), t = pickNom(seat, living);
+    f[seat] = { day, on: t ? t.on : null }; return f[seat].on;
   }
   // what a player says when they claim their role: good players share their info, evil players make up info that frames someone
   function claimLine(seat) {
-    const id = claimOf(seat), r = B().getRole(id), info = infoRole(r);
+    const id = claimOf(seat), r = roleName(id), info = infoRole(B().getRole(id));
     if (!evil(seat)) {
       const q = info ? quoteOf(seat) : "";
-      return q ? tr(`אני ${roleName(id)}. קיבלתי: ${q}`, `I'm the ${roleName(id)}. I got: ${q}`) : tr(`אני ${roleName(id)}. אין לי מידע לשתף, אבל אני מקשיב.`, `I'm the ${roleName(id)}. Nothing to share yet, but I'm listening.`);
+      if (q) return V("claimQ", [[`אני ${r}. קיבלתי: ${q}`, `I'm the ${r}. I got: ${q}`], [`אני ה${r} שלכם. המידע שלי: ${q}`, `I'm your ${r}. My info: ${q}`], [`${r}, זה אני. ${q} — תעשו עם זה מה שתרצו.`, `${r}, that's me. ${q} — make of it what you will.`], [`אין לי מה להסתיר: ${r}, וקיבלתי ${q}`, `Nothing to hide: ${r}, and I got ${q}`]], seat);
+      return V("claimN", [[`אני ${r}. אין לי מידע לשתף, אבל אני מקשיב.`, `I'm the ${r}. Nothing to share yet, but I'm listening.`], [`${r}. אין לי מידע, אז אני עוקב אחרי מי שלחוץ.`, `${r}. No info, so I'm watching who's nervous.`], [`אני ${r}, תפקיד שקט. עיניים פקוחות.`, `I'm the ${r}, a quiet role. Eyes open.`]], seat);
     }
-    const living = (D.state.seats || []).filter(s => s.alive && s.seat !== seat).map(s => s.seat), t = pickNom(seat, living);
-    return info && t ? tr(`אני ${roleName(id)}, והמידע שלי מצביע על ${nameOf(t.on)}.`, `I'm the ${roleName(id)}, and my info points at ${nameOf(t.on)}.`) : tr(`אני ${roleName(id)}. שום דבר מיוחד הלילה.`, `I'm the ${roleName(id)}. Nothing special last night.`);
+    const f = frameOf(seat);
+    if (info && f != null && per(seat).aggr > 0.3) return V("claimF", [[`אני ${r}, והמידע שלי מצביע על ${nameOf(f)}.`, `I'm the ${r}, and my info points at ${nameOf(f)}.`], [`${r} כאן. מה שקיבלתי לא נראה טוב בשביל ${nameOf(f)}.`, `${r} here. What I got doesn't look good for ${nameOf(f)}.`], [`אני ${r}. אני לא רוצה להפחיד, אבל ${nameOf(f)} עלה אצלי.`, `I'm the ${r}. Not to scare anyone, but ${nameOf(f)} came up for me.`]], seat);
+    return V("claimE", [[`אני ${r}. שום דבר מיוחד הלילה.`, `I'm the ${r}. Nothing special last night.`], [`${r}. הלילה היה שקט אצלי.`, `${r}. A quiet night for me.`], [`אני ${r}, ועדיין אין לי משהו חד.`, `I'm the ${r}, and nothing sharp yet.`]], seat);
   }
-  // why someone nominates: a clash of claims, their own info, a player who won't say their role, or what the whole table says
+  // why someone nominates: a lie caught in private, a clash of claims, their own info, putting a quiet player on the stand, or what the table says
   function reasonFor(by, on) {
-    const cl = clashOf(on), mine = said(by) && infoRole(B().getRole(claimOf(by)));
-    if (!evil(by) && cl) return tr(`${nameOf(on)} טוען שהוא ${roleName(claimOf(on))}, אבל גם ${nameOf(cl)} טוען לאותו תפקיד. אחד מהם משקר.`, `${nameOf(on)} claims ${roleName(claimOf(on))}, but so does ${nameOf(cl)}. One of them is lying.`);
+    const day = D.state.day || 1, cl = clashOf(on), mine = said(by) && infoRole(B().getRole(claimOf(by))), cg = (D.caught || {})[on];
+    if ((D.stand || {})[day + "_" + by + "_" + on]) return V("stand", [[`אני מעלה את ${nameOf(on)} לדוכן כדי לשמוע מה יש לו להגיד. לא בטוח שאצביע.`, `I'm putting ${nameOf(on)} on the stand to hear them out. Not sure I'll vote.`], [`${nameOf(on)}, זה לא אישי — אני רוצה לשמוע את המידע שלך מול כולם.`, `${nameOf(on)}, nothing personal — I want your info in front of everyone.`], [`אין לי עדיין דעה על ${nameOf(on)}. בוא נשמע אותו ונחליט.`, `No opinion on ${nameOf(on)} yet. Let's hear them and decide.`]], by);
+    if (!evil(by) && cg && cg.by === by) return V("caught", [[`${nameOf(on)} אמר לי בשקט שהוא ${roleName(cg.priv)}, ומול כולם הוא ${roleName(claimOf(on))}. מישהו פה משקר, וזה הוא.`, `${nameOf(on)} told me privately they're the ${roleName(cg.priv)}, but to the table they're the ${roleName(claimOf(on))}. That's a lie.`], [`שני סיפורים שונים: לי ${nameOf(on)} אמר ${roleName(cg.priv)}, לכם ${roleName(claimOf(on))}.`, `Two stories: to me ${nameOf(on)} said ${roleName(cg.priv)}, to you ${roleName(claimOf(on))}.`]], by);
+    if (!evil(by) && cl) return V("clash", [[`${nameOf(on)} טוען שהוא ${roleName(claimOf(on))}, אבל גם ${nameOf(cl)} טוען לאותו תפקיד. אחד מהם משקר.`, `${nameOf(on)} claims ${roleName(claimOf(on))}, but so does ${nameOf(cl)}. One of them is lying.`], [`יש לנו שני ${roleName(claimOf(on))}: ${nameOf(on)} ו־${nameOf(cl)}. אני מתחיל מ־${nameOf(on)}.`, `We have two ${roleName(claimOf(on))}s: ${nameOf(on)} and ${nameOf(cl)}. I'm starting with ${nameOf(on)}.`]], by);
     const q = !evil(by) && mine ? quoteOf(by) : "";
-    if (q && new RegExp(nameOf(on).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![0-9])").test(q)) return tr(`בתור ${roleName(claimOf(by))} קיבלתי ${q}, ו־${nameOf(on)} מופיע שם.`, `As the ${roleName(claimOf(by))} I got ${q}, and ${nameOf(on)} is in it.`);
-    if (mine && (evil(by) || sus(by, on) > 0.5)) return tr(`בתור ${roleName(claimOf(by))}, המידע שקיבלתי מצביע על ${nameOf(on)}.`, `As the ${roleName(claimOf(by))}, my info points at ${nameOf(on)}.`);
-    if (!said(on)) return tr(`${nameOf(on)} עדיין לא אמר מה התפקיד שלו. מי שמסתיר — חשוד.`, `${nameOf(on)} still hasn't said their role. Hiding it is suspicious.`);
-    if (evil(by)) return tr(`הסיפור של ${nameOf(on)} בתור ${roleName(claimOf(on))} לא מסתדר עם מה ששמענו הלילה.`, `${nameOf(on)}'s story as the ${roleName(claimOf(on))} doesn't fit what we heard last night.`);
-    if (!infoRole(B().getRole(claimOf(on))) || !quoteOf(on)) return tr(`${nameOf(on)} טוען שהוא ${roleName(claimOf(on))}, אבל לא נתן שום פרט שאפשר לבדוק.`, `${nameOf(on)} says they're the ${roleName(claimOf(on))}, but gave nothing we can check.`);
-    return tr(`רוב השולחן חושד ב־${nameOf(on)}, והמידע של כמה שחקנים מצביע עליו.`, `Most of the table suspects ${nameOf(on)}, and several players' info points at them.`);
+    if (q && new RegExp(nameOf(on).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![0-9])").test(q)) return V("quote", [[`בתור ${roleName(claimOf(by))} קיבלתי ${q}, ו־${nameOf(on)} מופיע שם.`, `As the ${roleName(claimOf(by))} I got ${q}, and ${nameOf(on)} is in it.`], [`המידע שלי: ${q}. ${nameOf(on)} בפנים, ואני לא מוותר על זה.`, `My info: ${q}. ${nameOf(on)} is in it, and I'm not letting it go.`]], by);
+    if (mine && (evil(by) || sus(by, on) > 0.5)) return V("mine", [[`בתור ${roleName(claimOf(by))}, המידע שקיבלתי מצביע על ${nameOf(on)}.`, `As the ${roleName(claimOf(by))}, my info points at ${nameOf(on)}.`], [`אני ${roleName(claimOf(by))}, ומה שקיבלתי לא מסתדר עם ${nameOf(on)} טוב.`, `I'm the ${roleName(claimOf(by))}, and what I got doesn't square with ${nameOf(on)} being good.`]], by);
+    if (!said(on)) return V("hide", [[`${nameOf(on)} עדיין לא אמר מה התפקיד שלו. מי שמסתיר — חשוד.`, `${nameOf(on)} still hasn't said their role. Hiding it is suspicious.`], [`כולם דיברו חוץ מ־${nameOf(on)}. למה השתיקה?`, `Everyone talked except ${nameOf(on)}. Why the silence?`]], by);
+    if (evil(by)) return V("evilR", [[`הסיפור של ${nameOf(on)} בתור ${roleName(claimOf(on))} לא מסתדר עם מה ששמענו הלילה.`, `${nameOf(on)}'s story as the ${roleName(claimOf(on))} doesn't fit what we heard last night.`], [`${nameOf(on)} ממהר מדי להפנות אצבעות. ככה מתנהג מי שמסתיר משהו.`, `${nameOf(on)} is too quick to point fingers. That's how someone hiding something acts.`], [`משהו ב־${nameOf(on)} לא יושב לי. ${roleName(claimOf(on))}? אני לא קונה.`, `Something about ${nameOf(on)} is off. ${roleName(claimOf(on))}? I'm not buying it.`]], by);
+    if (!infoRole(B().getRole(claimOf(on))) || !quoteOf(on)) return V("noCheck", [[`${nameOf(on)} טוען שהוא ${roleName(claimOf(on))}, אבל לא נתן שום פרט שאפשר לבדוק.`, `${nameOf(on)} says they're the ${roleName(claimOf(on))}, but gave nothing we can check.`], [`${roleName(claimOf(on))} בלי מידע זה הבלוף הכי נוח. ${nameOf(on)}, תשכנע אותי.`, `${roleName(claimOf(on))} with no info is the easiest bluff. ${nameOf(on)}, convince me.`]], by);
+    return V("table", [[`רוב השולחן חושד ב־${nameOf(on)}, והמידע של כמה שחקנים מצביע עליו.`, `Most of the table suspects ${nameOf(on)}, and several players' info points at them.`], [`כמה מאיתנו הגיעו ל־${nameOf(on)} מכיוונים שונים. זה לא מקרי.`, `Several of us got to ${nameOf(on)} from different directions. That's no accident.`]], by);
   }
   // the nominee's answer: their claim (and info), and a word about the clash or the accuser
   function defenseOf(on, by) {
-    const first = !said(on); (D.said = D.said || {})[on] = D.state.day || 1;
-    const cl = clashOf(on), base = first ? claimLine(on) : tr(`אני ${roleName(claimOf(on))}, כמו שאמרתי.`, `I'm the ${roleName(claimOf(on))}, as I said.`);
-    if (cl) return base + " " + tr(`${nameOf(cl)} הוא זה שמשקר.`, `${nameOf(cl)} is the liar.`);
-    return base + " " + (evil(on) || sus(on, by) > 0.5 ? tr(`ודווקא ${nameOf(by)} מאשים מהר מדי.`, `And ${nameOf(by)} is far too quick to accuse.`) : tr("אם תוציאו אותי להורג תאבדו מידע.", "Execute me and you lose info."));
+    const day = D.state.day || 1, first = !said(on); (D.said = D.said || {})[on] = D.said[on] || day;
+    if ((D.stand || {})[day + "_" + by + "_" + on]) (D.heardStand = D.heardStand || {})[on] = day;   // they told the stand: the table weighs it
+    const cl = clashOf(on), base = first || (D.stand || {})[day + "_" + by + "_" + on] ? claimLine(on) : V("again", [[`אני ${roleName(claimOf(on))}, כמו שאמרתי.`, `I'm the ${roleName(claimOf(on))}, as I said.`], [`אמרתי כבר: ${roleName(claimOf(on))}. זה לא השתנה.`, `I said it already: ${roleName(claimOf(on))}. Nothing changed.`]], on);
+    if (cl) return base + " " + V("cl2", [[`${nameOf(cl)} הוא זה שמשקר.`, `${nameOf(cl)} is the liar.`], [`תבדקו את ${nameOf(cl)}, לא אותי.`, `Check ${nameOf(cl)}, not me.`]], on);
+    if (evil(on) && per(on).lie < 0.3 && Math.random() < 0.4) return base + " " + V("slip", [[`אני... כלומר, תשאלו את כולם, אני תמיד הייתי בצד שלכם.`, `I... I mean, ask anyone, I've always been on your side.`], [`למה דווקא אני? יש פה אנשים הרבה יותר חשודים... נכון?`, `Why me? There are much more suspicious people here... right?`]], on);
+    return base + " " + (evil(on) || sus(on, by) > 0.5 ? V("back", [[`ודווקא ${nameOf(by)} מאשים מהר מדי.`, `And ${nameOf(by)} is far too quick to accuse.`], [`ומעניין ש־${nameOf(by)} בחר דווקא בי.`, `Funny that ${nameOf(by)} picked me of all people.`]], on) : V("lose", [["אם תוציאו אותי להורג תאבדו מידע.", "Execute me and you lose info."], ["תוציאו אותי, ותישארו עם פחות עיניים בלילה.", "Execute me and you'll have fewer eyes at night."]], on));
   }
-  // the day's talk, line by line: who claims what, clashes someone spots, and who suspects whom (and the answer)
+
+  // ---- side rooms: players pull each other aside during the day; what they share, keep back or lie about spreads through the table ----
+  const ROOM_COLORS = ["#e3c27a", "#8fc1ff", "#c79bff", "#7fdcb0", "#ff9f8a", "#f2a6d2"];
+  // who goes off with whom today: the evil team huddles, talkers find someone they trust (good) or someone to work on (evil)
+  function makeRooms(day, up) {
+    const free = [...up], rooms = [], take = s => free.splice(free.indexOf(s), 1);
+    const ev = free.filter(evil);
+    if (ev.length >= 2 && Math.random() < 0.65) { const pair = ev.sort(() => Math.random() - 0.5).slice(0, 2); pair.forEach(take); rooms.push({ members: pair, kind: "evil" }); }
+    const nRooms = Math.max(1, Math.round(up.length / 4)) + (Math.random() < 0.5 ? 1 : 0);
+    while (rooms.length < nRooms && free.length >= 2) {
+      const a = free.sort((x, y) => per(y).talk + Math.random() * 0.6 - per(x).talk - Math.random() * 0.6)[0]; take(a);
+      const met = x => ((D.met || {})[[a, x].sort().join("_")] ? 0.3 : 0);   // a new face is more interesting than yesterday's partner
+      const others = [...free].sort((x, y) => (evil(a) ? want2(a, y) - want2(a, x) : view(a, x) - view(a, y)) + met(x) - met(y) + 0.2 * (Math.random() - 0.5));
+      const b = others[0]; take(b); const m = [a, b];
+      if (free.length && Math.random() < 0.25) { const c = rnd(free); take(c); m.push(c); }
+      rooms.push({ members: m, kind: "talk" });
+    }
+    return rooms.map((r, i) => Object.assign(r, { id: day + "_" + i, day, color: ROOM_COLORS[i % ROOM_COLORS.length], lines: [], q: roomScript(r) }));
+  }
+  const want2 = (me, x) => evil(x) ? -1 : want(me, x);
+  // the conversation in one room, line by line: [speaker, text, listener, private claim told]
+  function roomScript(r) {
+    const [a, b, c] = r.members, L = [];
+    if (r.kind === "evil") {
+      const dem = evil(a) && ((truth(a) || {}).role || {}).type === "demon" ? a : b, min = dem === a ? b : a, tgt = frameOf(dem);
+      L.push([dem, V("eOpen", [[`${nameOf(min)}, רגע בצד. צריך לתאם סיפורים.`, `${nameOf(min)}, a word aside. We need our stories straight.`], [`${nameOf(min)}, בוא הנה. אף אחד לא שומע.`, `${nameOf(min)}, over here. Nobody's listening.`]], dem)]);
+      L.push([dem, V("ePlan", [[`אני אגיד שאני ${roleName(claimOf(dem))}. תגבה אותי אם ישאלו.`, `I'll say I'm the ${roleName(claimOf(dem))}. Back me up if anyone asks.`], [`הסיפור שלי: ${roleName(claimOf(dem))}. אל תסתור אותי.`, `My story: ${roleName(claimOf(dem))}. Don't contradict me.`]], dem)]);
+      L.push([min, V("ePlan2", [[`ואני ${roleName(claimOf(min))}. אל תצביע עליי מוקדם, זה ייראה מתואם.`, `And I'm the ${roleName(claimOf(min))}. Don't vote me early, it'll look planned.`], [`אני הולך על ${roleName(claimOf(min))}. אם יעלו אותי — תגן עליי בעדינות, לא יותר מדי.`, `I'm going with ${roleName(claimOf(min))}. If I'm nominated, defend me gently, not too much.`]], min)]);
+      if (tgt != null) L.push([dem, V("eTgt", [[`היום דוחפים את ${nameOf(tgt)}. אתה מתחיל, אני מצטרף בהצבעה.`, `Today we push ${nameOf(tgt)}. You start, I'll join in the vote.`], [`${nameOf(tgt)} מסוכן לנו. בוא נגרום לשולחן להסתכל עליו.`, `${nameOf(tgt)} is dangerous to us. Let's get the table looking at them.`]], dem)]);
+      L.push([min, V("eOk", [["סגור. ואחרי זה לא מדברים יותר מדי ביחד.", "Done. And after this we don't talk together too much."], ["מובן. נפרדים לפני שמישהו שם לב.", "Got it. Let's split before anyone notices."]], min)]);
+      return L;
+    }
+    const open = (s, t) => V("open", [[`${nameOf(t)}, אפשר מילה בצד?`, `${nameOf(t)}, a word aside?`], [`${nameOf(t)}, בוא רגע. יש לי משהו שלא אגיד מול כולם.`, `${nameOf(t)}, come here. Something I won't say in front of everyone.`], [`${nameOf(t)}. בוא.`, `${nameOf(t)}. Come.`], [`${nameOf(t)}, הואל נא לסור עמי לרגע.`, `${nameOf(t)}, pray step aside with me a moment.`]], s);
+    // one player's turn: share their claim and info, keep it back, or (evil) tell a story that frames someone
+    const share = (s, t) => {
+      const p = per(s), info = infoRole(B().getRole(claimOf(s)));
+      if (!evil(s)) {
+        if (p.trust < 0.3 && view(s, t) > 0.35) return [s, V("hold", [["אני עוד לא חושף תפקיד. אני טוב, זה מה שתקבל כרגע.", "Not revealing my role yet. I'm good, that's all you get for now."], ["קודם אתה. מה התפקיד שלך?", "You first. What's your role?"], ["לא היום. אני מחכה לראות מי משקר.", "Not today. I'm waiting to see who's lying."]], s), t, null];
+        const q = info ? quoteOf(s) : "";
+        return [s, q ? V("pInfo", [[`בינינו: אני ${roleName(claimOf(s))}. קיבלתי ${q}`, `Between us: I'm the ${roleName(claimOf(s))}. I got ${q}`], [`אני סומך עליך, אז הנה: ${roleName(claimOf(s))}, והמידע שלי — ${q}`, `I trust you, so here: ${roleName(claimOf(s))}, and my info — ${q}`]], s)
+          : V("pNo", [[`אני ${roleName(claimOf(s))}. אין לי מידע, אבל אני רואה מי לחוץ.`, `I'm the ${roleName(claimOf(s))}. No info, but I see who's nervous.`], [`${roleName(claimOf(s))}, בלי מידע בינתיים. אז מה אתה יודע?`, `${roleName(claimOf(s))}, no info so far. So what do you know?`], [`אגיד לך את האמת: ${roleName(claimOf(s))}. התפקיד שלי לא נותן לי מידע.`, `Truth is: ${roleName(claimOf(s))}. My role gives me no info.`], [`${roleName(claimOf(s))}. אני כאן בשביל להקשיב, לא בשביל לדבר.`, `${roleName(claimOf(s))}. I'm here to listen, not to talk.`]], s), t, claimOf(s)];
+      }
+      const priv = p.lie < 0.35 && Math.random() < 0.55 ? (rnd(bluffPool(s, false).filter(id => id !== claimOf(s))) || claimOf(s)) : claimOf(s), f = frameOf(s);
+      (D.priv = D.priv || {})[s] = Object.assign(D.priv[s] || {}, { [t]: priv });
+      return [s, f != null && f !== t ? V("pFrame", [[`בינינו, אני ${roleName(priv)}, ו־${nameOf(f)} נראה לי רע לפי מה שקיבלתי.`, `Between us, I'm the ${roleName(priv)}, and ${nameOf(f)} looks evil from what I got.`], [`אני ${roleName(priv)}. קיבלתי משהו על ${nameOf(f)}, אבל אל תספר לאף אחד עדיין.`, `I'm the ${roleName(priv)}. I got something on ${nameOf(f)}, but don't tell anyone yet.`]], s)
+        : V("pBluff", [[`אני ${roleName(priv)}. לילה שקט. ומה איתך?`, `I'm the ${roleName(priv)}. A quiet night. And you?`], [`${roleName(priv)}, כלום מיוחד. אני סומך עליך, תגיד מה אתה.`, `${roleName(priv)}, nothing much. I trust you, tell me yours.`]], s), t, priv];
+    };
+    // the suspect they talk about, and whether the other agrees
+    const about = s => { const pool = (D.state.seats || []).filter(x => x.alive && !r.members.includes(x.seat)).map(x => x.seat), f = evil(s) ? frameOf(s) : null;
+      if (f != null && pool.includes(f)) return f; const z = pickNom(s, pool); return z ? z.on : null; };   // someone outside the room
+    const mk = [a, b].sort().join("_"), met = D.met = D.met || {}, again = met[mk] && met[mk] < r.day; met[mk] = met[mk] || r.day;
+    L.push([a, again ? V("reopen", [[`${nameOf(b)}, עוד סיבוב? הרבה השתנה מאתמול.`, `${nameOf(b)}, another round? A lot changed since yesterday.`], [`${nameOf(b)}, בוא נעדכן אחד את השני.`, `${nameOf(b)}, let's catch each other up.`], [`שוב אנחנו, ${nameOf(b)}. מה חדש?`, `Us again, ${nameOf(b)}. What's new?`]], a) : open(a, b), b, null]);
+    if (again) L.push([b, V("recap", [["אצלי אותו דבר כמו אתמול. אתה עדיין עומד מאחורי מה שאמרת?", "Same as yesterday on my side. Still standing by what you said?"], ["שום דבר חדש אצלי. מה דעתך על ההוצאה להורג?", "Nothing new for me. What did you make of the execution?"], ["אני עדיין איפה שהייתי. אבל הלילה שינה לי כמה דברים.", "Still where I was. But last night changed a few things for me."]], b), a, null]);
+    else { L.push(share(a, b)); L.push(share(b, a)); }
+    if (c != null) { L.push([c, V("join", [["אכפת לכם שאצטרף? שמעתי את סוף המשפט.", "Mind if I join? I caught the end of that."], ["גם אני רוצה להיות בסוד.", "I want in on the secret too."]], c), a, null]); L.push(share(c, a)); }
+    const z = about(a);
+    if (z != null) {
+      L.push([a, V("ask", [[`מה אתה חושב על ${nameOf(z)}?`, `What do you think of ${nameOf(z)}?`], [`${nameOf(z)} נראה לך תקין?`, `Does ${nameOf(z)} seem fine to you?`], [`משהו ב־${nameOf(z)} מפריע לי.`, `Something about ${nameOf(z)} bothers me.`]], a), b, null]);
+      const agree = evil(b) ? !evil(z) : view(b, z) > 0.42;
+      L.push([b, agree ? V("agree", [[`גם אני חושד ב־${nameOf(z)}. אם יעלה לדוכן, אני מצביע.`, `I suspect ${nameOf(z)} too. If they're on the stand, I'm voting.`], [`מסכים. בוא נראה איך ${nameOf(z)} מתגונן.`, `Agreed. Let's see how ${nameOf(z)} defends.`]], b)
+        : V("doubt", [[`${nameOf(z)}? לא נראה לי. דווקא הוא נשמע לי אמין.`, `${nameOf(z)}? I don't think so. They sound honest to me.`], [`אני לא שם עדיין. תן לי עוד משהו על ${nameOf(z)}.`, `I'm not there yet. Give me more on ${nameOf(z)}.`]], b), a, null]);
+    }
+    L.push([rnd(r.members), V("close", [["נדבר אחרי ההאשמות.", "We'll talk after the nominations."], ["שמור את זה בינינו.", "Keep this between us."], ["טוב, חוזרים לשולחן לפני שיחשדו.", "Right, back to the table before they get suspicious."]]), null, null]);
+    return L;
+  }
+  // a line from a room lands: the listener remembers what they were told; a story that differs from the public claim is caught
+  function heard(room, ln) {
+    const [s, , t, told] = ln; if (t == null || told == null) return;
+    const h = D.heard = D.heard || {}; (h[t] = h[t] || {})[s] = told;
+    checkCaught(s);
+  }
+  // someone told a listener one role in private and the table another: a good listener calls it out
+  function checkCaught(s) {
+    if (!said(s) || !D.heard) return;
+    for (const [t, m] of Object.entries(D.heard)) {
+      const told = m[s]; if (told == null || told === claimOf(s) || evil(+t) || (D.caught || {})[s]) continue;
+      (D.caught = D.caught || {})[s] = { by: +t, priv: told, day: D.state.day || 1 };
+      const q = D.talkQ; if (q) q.lines.unshift([+t, V("catch", [[`רגע. ${nameOf(s)} אמר לי בשקט שהוא ${roleName(told)}, ועכשיו מול כולם הוא ${roleName(claimOf(s))}?`, `Wait. ${nameOf(s)} told me privately they're the ${roleName(told)}, and now to everyone they're the ${roleName(claimOf(s))}?`], [`${nameOf(s)}, לי אמרת ${roleName(told)}. אז מה אתה באמת?`, `${nameOf(s)}, you told me ${roleName(told)}. So which is it?`]], +t)]);
+      return;
+    }
+  }
+  // the day's public talk, line by line: who claims what, clashes someone spots, what people heard in private, and who suspects whom
   function dayTalk(st) {
     const day = st.day || 1, seats = st.seats || [], up = seats.filter(s => s.alive).map(s => s.seat), all = seats.map(s => s.seat), lines = [];
     const sd = D.said = D.said || {}, spotted = D.spotted = D.spotted || {};
-    for (const s of up) if (!sd[s] && Math.random() < (evil(s) ? (day === 1 ? 0.7 : 1) : (day === 1 ? 0.6 : 0.9))) { sd[s] = day; lines.push([s, claimLine(s)]); }
+    for (const s of up) if (!sd[s] && Math.random() < (evil(s) ? (day === 1 ? 0.7 : 1) : (day === 1 ? 0.35 + 0.5 * per(s).talk : 0.9))) { sd[s] = day; lines.push([s, claimLine(s), "claim"]); }
     for (const s of all) { const c = clashOf(s); if (!c) continue; const k = [s, c].sort().join("_"); if (spotted[k]) continue; spotted[k] = day;
       const by = rnd(up.filter(x => x !== s && x !== c && !evil(x))) || rnd(up.filter(x => x !== s && x !== c)); if (by == null) continue;
-      lines.push([by, tr(`רגע — ${nameOf(s)} ו־${nameOf(c)} טוענים שניהם להיות ${roleName(claimOf(s))}. אחד מהם משקר.`, `Wait — ${nameOf(s)} and ${nameOf(c)} both claim ${roleName(claimOf(s))}. One of them is lying.`)]); }
-    const voices = [...up].sort(() => Math.random() - 0.5).slice(0, Math.min(3, up.length));
-    for (const v of voices) { const t = pickNom(v, up.filter(x => x !== v)); if (!t) continue; lines.push([v, reasonFor(v, t.on)]); if (Math.random() < 0.6) lines.push([t.on, defenseOf(t.on, v)]); }
+      lines.push([by, V("spot", [[`רגע — ${nameOf(s)} ו־${nameOf(c)} טוענים שניהם להיות ${roleName(claimOf(s))}. אחד מהם משקר.`, `Wait — ${nameOf(s)} and ${nameOf(c)} both claim ${roleName(claimOf(s))}. One of them is lying.`], [`שימו לב: שני ${roleName(claimOf(s))} — ${nameOf(s)} ו־${nameOf(c)}. אחד מהם לא מי שהוא אומר.`, `Note: two ${roleName(claimOf(s))}s — ${nameOf(s)} and ${nameOf(c)}. One isn't who they say.`]], by)]); }
+    // pass on what someone shared in private yesterday (good players relay what they believe)
+    const rl = D.relayed = D.relayed || {};
+    for (const [t, m] of Object.entries(D.heard || {})) { const tt = +t; if (!up.includes(tt) || evil(tt) || per(tt).talk < 0.45 || Math.random() < 0.5) continue;
+      const s = +rnd(Object.keys(m)); if (s === tt || evil(s) || !quoteOf(s) || rl[tt + "_" + s]) continue; rl[tt + "_" + s] = day;
+      lines.push([tt, V("relay", [[`${nameOf(s)} סיפר לי אתמול שהוא ${roleName(m[s])} ושקיבל ${quoteOf(s)}. אני מאמין לו.`, `${nameOf(s)} told me yesterday they're the ${roleName(m[s])} and got ${quoteOf(s)}. I believe them.`], [`בשביל הפרוטוקול: ${nameOf(s)} שיתף אותי בפרטיות — ${roleName(m[s])}, ${quoteOf(s)}.`, `For the record: ${nameOf(s)} shared privately — ${roleName(m[s])}, ${quoteOf(s)}.`]], tt)]); break; }
+    const n = Math.min(up.length, 2 + (Math.random() < 0.5 ? 1 : 0)), voices = [...up].sort((x, y) => per(y).talk + Math.random() - per(x).talk - Math.random()).slice(0, n);
+    for (const v of voices) { const t = pickNom(v, up.filter(x => x !== v)); if (!t) continue; lines.push([v, reasonFor(v, t.on)]); if (Math.random() < 0.4 + 0.3 * per(t.on).talk) lines.push([t.on, defenseOf(t.on, v)]); }
     return lines;
   }
+  // one step of the day's talk: a public line, and a line from one of the side rooms; the speakers get a bubble on the board
+  function talkStep(st, seats) {
+    const day = st.day || 1, aliveS = x => (seats.find(s => s.seat === x) || {}).alive;
+    const tq = D.talkQ = D.talkQ && D.talkQ.day === day ? D.talkQ : { day, lines: dayTalk(st) };
+    if (!D.rooms || D.rooms.day !== day) D.rooms = { day, list: makeRooms(day, seats.filter(s => s.alive).map(s => s.seat)), past: (D.rooms && D.rooms.past || []).concat(D.rooms ? D.rooms.list : []).slice(-12) };
+    while (tq.lines.length && !aliveS(tq.lines[0][0])) tq.lines.shift();   // a player who died since stays quiet
+    if (tq.lines.length && chance(0.4)) { const [s, t, tag] = tq.lines.shift(); log("💬", `${nameOf(s)}: ${t}`, [s]); bubble(s, t, null); if (tag === "claim") checkCaught(s); }
+    const open = D.rooms.list.filter(r => r.q.length && r.members.every(aliveS));
+    if (open.length && chance(0.45)) {
+      const r = rnd(open), ln = r.q.shift(), [s, t] = ln;
+      r.lines.push({ seat: s, text: t, at: now() }); heard(r, ln); bubble(s, t, r.id);
+      log("🤫", `${r.members.map(nameOf).join(" · ")} — ${nameOf(s)}: ${t}`, r.members);
+    }
+    return tq;
+  }
+  // the latest words over a player's head (shown for a few seconds)
+  function bubble(seat, text, room) { (D.bub = D.bub || {})[seat] = { text, at: now(), room }; }
   // how fast the simulation runs (1, 2 or 4)
   const speed = () => { const f = flag(); return f && [1, 2, 4].includes(f.speed) ? f.speed : 2; };
   // seconds the bots wait before moving the day / the speeches / the evening on
@@ -341,17 +477,15 @@
         d.act = { wake: null, kind: "day", targets: [t], roles: [], at: now() }; changed = true;
         log("⚔️", tr(`${nameOf(s.seat)} משתמש ביכולת היום על ${nameOf(t)}`, `${nameOf(s.seat)} uses a day ability on ${nameOf(t)}`));
       }
-      const tq = D.talkQ = D.talkQ && D.talkQ.day === st.day ? D.talkQ : { day: st.day, lines: dayTalk(st) };
-      while (tq.lines.length && !(seats.find(x => x.seat === tq.lines[0][0]) || {}).alive) tq.lines.shift();   // a player who died since stays quiet
-      if (tq.lines.length && chance(0.4)) { const [s, t] = tq.lines.shift(); log("💬", `${nameOf(s)}: ${t}`); }
+      const tq = talkStep(st, seats);
       if (!tq.lines.length && since("day" + st.day) > beat() * 1.5) { mark.key = ""; AU().skip(); }
     }
     if (st.phase === "nominate") {
       const nom = st.nom, today = st.today || {}, noms = Object.keys(today.by || {}).length;
       if (nom && nom.open && nom.stage === "defense") {
         const da = pg(keyOf(nom.by)), dd = pg(keyOf(nom.on));
-        if (da && !(da.defense && da.defense.nom === nom.id) && chance(0.4)) { da.defense = { nom: nom.id, text: reasonFor(nom.by, nom.on), at: now() }; log("🗣️", `${nameOf(nom.by)}: ${da.defense.text}`); changed = true; }
-        if (dd && !(dd.defense && dd.defense.nom === nom.id) && chance(0.4)) { dd.defense = { nom: nom.id, text: defenseOf(nom.on, nom.by), at: now() }; log("🛡️", `${nameOf(nom.on)}: ${dd.defense.text}`); changed = true; }
+        if (da && !(da.defense && da.defense.nom === nom.id) && chance(0.4)) { da.defense = { nom: nom.id, text: reasonFor(nom.by, nom.on), at: now() }; log("🗣️", `${nameOf(nom.by)}: ${da.defense.text}`, [nom.by, nom.on]); bubble(nom.by, da.defense.text, null); changed = true; }
+        if (dd && !(dd.defense && dd.defense.nom === nom.id) && chance(0.4)) { dd.defense = { nom: nom.id, text: defenseOf(nom.on, nom.by), at: now() }; log("🛡️", `${nameOf(nom.on)}: ${dd.defense.text}`, [nom.by, nom.on]); bubble(nom.on, dd.defense.text, null); changed = true; }
         if (since("def" + nom.id) > beat()) { mark.key = ""; AU().skip(); }
       } else if (nom && nom.open && nom.stage === "vote") {
         for (const s of seats) {
@@ -405,8 +539,14 @@
       return o.v > held + 0.12 && Math.random() < 0.6 ? o : null;
     }
     const lean = (st.day || 1) === 1 && !vortoxScript() ? 0.5 : 0.4;   // day 1 without a Vortox in the script: a little more careful
-    return o.v >= lean || (vortoxScript() && noms < cap) || Math.random() < 0.5 ? o : null;
+    if (o.v >= lean || (vortoxScript() && noms < cap) || Math.random() < 0.5) return standMark(st, o, !evil(o.by) && (unclear(o.on) ? view(o.by, o.on) < 0.62 : view(o.by, o.on) < 0.5) && Math.random() < 0.6);
+    const q = by.filter(x => !evil(x) && per(x).aggr > 0.4).map(x => ({ by: x, on: rnd(onOk.filter(y => y !== x && unclear(y))) })).find(t => t.on != null);   // nobody suspects enough: someone bold puts a quiet player on the stand to hear them
+    return q && Math.random() < 0.5 ? standMark(st, Object.assign(q, { v: 0 }), true) : null;
   }
+  // a player the table can't check yet: no role said, or a role that gives no info to test
+  const unclear = x => !said(x) || !infoRole(B().getRole(claimOf(x))) || !quoteOf(x);
+  // mark a nomination as one made to hear the nominee out (the speech says so; the votes still follow what the table thinks)
+  function standMark(st, o, yes) { if (yes) (D.stand = D.stand || {})[(st.day || 1) + "_" + o.by + "_" + o.on] = 1; return o; }
   // start the bots (several moves a second)
   function runBots() { clearInterval(bot); bot = setInterval(botTick, 400); }
 
@@ -423,7 +563,7 @@
     const backup = { live: lsGet("bk_live_game"), auto: lsGet("bk_auto"), times: lsGet("bk_times"), atimes: lsGet("bk_auto_times") };
     lsSet("bk_live_game", null); lsSet("bk_auto", null);
     lsSet("bk_times", JSON.stringify(FAST_LIVE)); lsSet("bk_auto_times", JSON.stringify(FAST_AUTO));
-    setFlag({ on: true, gid: null, speed: 2, backup });
+    setFlag({ on: true, gid: null, speed: 2, backup }); UI.room = null; UI.follow = null;
     window.BKCloud = FAKE; D = null; dead = false;
     await AU().start({ quiet: true });
     if (!D || !AU().owns()) { await end(true); return; }
@@ -452,6 +592,47 @@
   // The board: the grimoire and the live log
   // =============================================================================================
   // everything on the board that only the simulation shows (drawn inside the computer's public screen)
+  // ---- the board: the table with each player's latest words, lines between players talking aside, the side rooms and a filter by player ----
+  const UI = { room: null, follow: null };
+  // where a seat sits around the table, in percent of the board
+  const at = (i, n, r) => { const a = -Math.PI / 2 + 2 * Math.PI * i / n; return [50 + r * Math.cos(a), 50 + r * Math.sin(a)]; };
+  // all the side rooms this game, today's first
+  const allRooms = () => D.rooms ? [...D.rooms.list, ...[...(D.rooms.past || [])].reverse()] : [];
+  // does this log line or room involve the followed player?
+  function involves(seat, x) {
+    if (x.who) return x.who.includes(seat);
+    const n = nameOf(seat).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return new RegExp(n + "(?![0-9])").test(x.text || "");
+  }
+  // the round table: seat tokens, speech bubbles (the last few speakers) and lines between players in a side room right now
+  function table() {
+    const seats = (D.state.seats || []).slice().sort((a, b) => a.seat - b.seat), n = seats.length; if (!n) return "";
+    const pos = {}; seats.forEach((s, i) => { pos[s.seat] = i; });
+    const fresh = beat() * 4 * 1000, t0 = now(), roomOf = {};
+    const live = (D.rooms && D.rooms.day === D.state.day ? D.rooms.list : []).filter(r => r.lines.length && (r.q.length || t0 - r.lines[r.lines.length - 1].at < fresh));
+    live.forEach(r => r.members.forEach(m => { roomOf[m] = r.color; }));
+    const lines = live.map(r => { const p = r.members.map(m => at(pos[m], n, 40)); if (p.length > 2) p.push(p[0]); return `<polyline points="${p.map(q => q.map(v => v.toFixed(1)).join(",")).join(" ")}" stroke="${r.color}" />`; }).join("");
+    const bubs = Object.entries(D.bub || {}).filter(([, b]) => t0 - b.at < fresh).sort((a, b) => b[1].at - a[1].at).slice(0, 3).map(([s, b]) => {
+      const [x, y] = at(pos[s] == null ? 0 : pos[s], n, 21), side = x < 50 ? "l" : "r";
+      return `<div class="bks-bub ${side}${b.room ? " priv" : ""}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;${b.room ? `border-color:${(allRooms().find(r => r.id === b.room) || {}).color || ""}` : ""}"><b>${b.room ? "🤫 " : ""}${esc(nameOf(s))}</b>${esc(b.text)}</div>`;
+    }).join("");
+    const toks = seats.map((s, i) => { const [x, y] = at(i, n, 40), f = UI.follow === s.seat;
+      return `<button type="button" class="bks-seat${s.alive === false ? " dead" : ""}${evil(s.seat) ? " evil" : ""}${f ? " on" : ""}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;${roomOf[s.seat] ? `--rc:${roomOf[s.seat]}` : ""}" onclick="window.BKSim.follow(${f ? "''" : s.seat})" title="${esc(nameOf(s.seat))}"><i>${s.alive === false ? "💀" : s.seat}</i><small>${esc(nameOf(s.seat))}</small></button>`; }).join("");
+    return `<div class="bks-tbl"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${toks}${bubs}</div>`;
+  }
+  // the side rooms as chips (today's and earlier), and the one that is open, to read
+  function roomsHtml() {
+    const list = allRooms().filter(r => r.lines.length && (UI.follow == null || r.members.includes(UI.follow)));
+    const chips = list.map(r => `<button type="button" class="bks-room${UI.room === r.id ? " on" : ""}" style="--rc:${r.color}" onclick="window.BKSim.openRoom('${r.id}')">${r.day !== D.state.day ? `<small>${tr("יום", "Day")} ${r.day}</small>` : ""}🚪 ${esc(r.members.map(nameOf).join(" · "))} <small>(${r.lines.length})</small></button>`).join("");
+    const r = list.find(x => x.id === UI.room);
+    const open = r ? `<div class="bks-roomv" style="--rc:${r.color}"><div class="bk-row"><b>🚪 ${esc(r.members.map(nameOf).join(" · "))}</b><button type="button" class="bk-btn sm" onclick="window.BKSim.openRoom('')">✕</button></div>
+      <ol>${r.lines.map(l => `<li><b>${esc(nameOf(l.seat))}:</b> ${esc(l.text)}</li>`).join("")}</ol>${r.q.length && r.day === D.state.day ? `<p>${tr("…עוד מדברים", "…still talking")}</p>` : ""}</div>` : "";
+    return `<div class="bks-rooms">${chips || `<small>${tr("עדיין אף אחד לא יצא לשיחה בצד", "Nobody has stepped aside yet")}</small>`}</div>${open}`;
+  }
+  // follow one player (their talks, rooms and log lines), or everyone
+  function follow(v) { UI.follow = v === "" || v == null ? null : +v; UI.room = null; if (LV()) LV().render(); }
+  // open a side room to read it (or close it)
+  function openRoom(id) { UI.room = id && UI.room !== id ? id : null; if (LV()) LV().render(); }
+  // the simulation's panel on the board: the table, the side rooms, the grimoire, speed, the live log and the end button
   function panel() {
     if (!D) return "";
     const st = D.state, ps = B()._state.players || [], pk = (AU().peek && AU().peek()) || { sick: [] }, sick = new Set(pk.sick || []);
@@ -464,9 +645,11 @@
     }).join("");
     const a = AU()._S ? AU()._S() : null;
     const said = new Set(D.L.map(x => x.text));   // the notebook repeats the info already in the log: keep only its own calls
-    const lines = [...D.L, ...((a && a.log) || []).filter(x => !said.has(x.text)).map(x => ({ at: x.at, icon: "📓", text: x.text }))].sort((x, y) => y.at - x.at).slice(0, 160);
+    const lines = [...D.L, ...((a && a.log) || []).filter(x => !said.has(x.text)).map(x => ({ at: x.at, icon: "📓", text: x.text }))].filter(x => UI.follow == null || involves(UI.follow, x)).sort((x, y) => y.at - x.at).slice(0, 160);
+    const fol = `<label class="bks-fol">${tr("עקוב אחרי", "Follow")} <select onchange="window.BKSim.follow(this.value)"><option value="">${tr("כולם", "Everyone")}</option>${(st.seats || []).map(s => `<option value="${s.seat}"${UI.follow === s.seat ? " selected" : ""}>${s.seat}. ${esc(nameOf(s.seat))}</option>`).join("")}</select></label>`;
     const t = d => new Date(d).toTimeString().slice(0, 8);
-    return `<section class="bk-lp-sec bks"><h4>🧪 ${tr("סימולציה — הגרימואר", "Simulation — the grimoire")}</h4>
+    return `<section class="bk-lp-sec bks"><h4>🗣️ ${tr("השולחן — מי מדבר עם מי", "The table — who talks to whom")}</h4>${table()}${fol}${roomsHtml()}</section>
+      <section class="bk-lp-sec bks"><h4>🧪 ${tr("סימולציה — הגרימואר", "Simulation — the grimoire")}</h4>
         <div class="bka-town bks-grim">${grim}</div>
         <div class="bk-row bks-ctl"><span>${tr("מהירות", "Speed")}</span>${[1, 2, 4].map(x => `<button type="button" class="bk-btn sm${speed() === x ? " pri" : ""}" onclick="window.BKSim.setSpeed(${x})">${x}×</button>`).join("")}</div></section>
       <section class="bk-lp-sec bks"><h4>📜 ${tr("יומן חי", "Live log")}</h4>
@@ -499,7 +682,22 @@
       body.bk-sim-on .bka-now .bk-btn[onclick*="groupSend"] { display: none; }
       .bks-log { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.45; }
       .bks-log li { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; padding: 4px 6px; border-radius: 8px; background: rgba(0,0,0,.16); }
-      .bks-log small { opacity: .6; font-variant-numeric: tabular-nums; } .bks-log i { font-style: normal; }`;
+      .bks-log small { opacity: .6; font-variant-numeric: tabular-nums; } .bks-log i { font-style: normal; }
+      .bks-tbl { position: relative; width: 100%; max-width: 480px; aspect-ratio: 1 / 1; margin: 4px auto 8px; border-radius: 50%; background: radial-gradient(circle, rgba(120,80,40,.28) 0 44%, rgba(0,0,0,.12) 45% 100%); }
+      .bks-tbl svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } .bks-tbl polyline { fill: none; stroke-width: .9; stroke-dasharray: 2 1.4; opacity: .9; }
+      .bks-seat { position: absolute; transform: translate(-50%, -50%); width: 58px; display: flex; flex-direction: column; align-items: center; gap: 1px; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+      .bks-seat i { font-style: normal; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: rgba(30,22,14,.92); border: 2px solid rgba(130,180,255,.6); box-shadow: 0 0 0 3px var(--rc, transparent); }
+      .bks-seat.evil i { border-color: rgba(255,120,120,.7); } .bks-seat.dead { opacity: .45; } .bks-seat.on i { outline: 2px solid var(--bk-gold, #e3c27a); outline-offset: 2px; }
+      .bks-seat small { max-width: 58px; font-size: 10.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; text-shadow: 0 1px 2px #000; }
+      .bks-bub { position: absolute; transform: translate(-50%, -50%); width: 40%; max-width: 190px; padding: 4px 7px; border-radius: 10px; background: rgba(245,232,205,.96); color: #2b1d0e; border: 2px solid rgba(120,80,40,.5); font-size: 11.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+      .bks-bub b { margin-inline-end: 4px; } .bks-bub.priv { background: rgba(225,215,245,.96); font-style: italic; }
+      .bks-fol { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 2px 0 6px; } .bks-fol select { flex: 1 1 auto; max-width: 100%; }
+      .bks-rooms { display: flex; flex-wrap: wrap; gap: 6px; } .bks-rooms > small { opacity: .7; }
+      .bks-room { border: 1.5px solid var(--rc); background: rgba(0,0,0,.18); color: inherit; font: inherit; font-size: 12.5px; border-radius: 999px; padding: 3px 10px; cursor: pointer; max-width: 100%; text-align: start; } .bks-room.on { background: color-mix(in srgb, var(--rc) 30%, transparent); }
+      .bks-room small { opacity: .75; margin-inline-end: 4px; }
+      .bks-roomv { margin-top: 8px; border: 1.5px solid var(--rc); border-radius: 10px; padding: 8px; background: rgba(0,0,0,.18); }
+      .bks-roomv .bk-row { display: flex; flex-direction: row !important; justify-content: space-between; align-items: center; gap: 6px; } .bks-roomv .bk-btn { flex: 0 0 auto !important; width: auto !important; }
+      .bks-roomv ol { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.45; } .bks-roomv p { margin: 6px 0 0; opacity: .7; font-size: 12px; }`;
     document.head.appendChild(s);
   }
   // on load: the mode in Setup; a simulation that was running here carries on
@@ -518,5 +716,5 @@
   })();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 40)); else setTimeout(boot, 40);
 
-  window.BKSim = { on, start, end: () => end(false), setSpeed, panel, _D: () => D };
+  window.BKSim = { on, start, end: () => end(false), setSpeed, panel, follow, openRoom, _D: () => D };
 })();
