@@ -1,0 +1,62 @@
+{
+ "setup": {
+  "seats": [
+   {
+    "seat": 1,
+    "name": "אורי",
+    "role": "fortune_teller",
+    "alignment": "good"
+   },
+   {
+    "seat": 2,
+    "name": "נועה",
+    "role": "slayer",
+    "alignment": "good"
+   },
+   {
+    "seat": 3,
+    "name": "דניאל",
+    "role": "empath",
+    "alignment": "good"
+   },
+   {
+    "seat": 4,
+    "name": "מאיה",
+    "role": "butler",
+    "alignment": "good"
+   },
+   {
+    "seat": 5,
+    "name": "יונתן",
+    "role": "monk",
+    "alignment": "good"
+   },
+   {
+    "seat": 6,
+    "name": "שירה",
+    "role": "poisoner",
+    "alignment": "evil"
+   },
+   {
+    "seat": 7,
+    "name": "עומר",
+    "role": "imp",
+    "alignment": "evil"
+   },
+   {
+    "seat": 8,
+    "name": "טל",
+    "role": "washerwoman",
+    "alignment": "good"
+   }
+  ],
+  "redHerring": 4,
+  "demonBluffs": [
+   "chef",
+   "investigator",
+   "soldier"
+  ]
+ },
+ "events": [],
+ "notes": ""
+}
