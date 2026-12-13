@@ -932,6 +932,7 @@
         <textarea id="bkCustomAny" rows="2" placeholder="${tr("למשל: אתם שניכם משרתים — אל תגלו", "e.g. a private note to these players")}"></textarea>
         <button type="button" class="bk-btn pri" onclick="window.BKLive.sendCustom('any', 'bkCustomAny')">${tr("שלח לנבחרים", "Send to the chosen")}</button>
       </details>
+      ${window.BKBots ? window.BKBots.stPanel(false) : ""}
       <section class="bk-lp-sec"><h4>${tr("הודעה לכולם", "Announcement")}</h4>
         <div class="bk-chips bk-presets">${presets(st).map((x, i) => `<button type="button" onclick="window.BKLive.announcePreset(${i})">${esc(x)}</button>`).join("")}</div>
         <div class="bk-row"><input id="bkLiveNotice" type="text" maxlength="300" placeholder="${tr("למשל: עוד 2 דקות להצבעה", "e.g. 2 minutes to the vote")}">
@@ -1192,6 +1193,7 @@
       ${s && s.phase === "lobby" ? `<div class="bkp-notice">⏳ ${T("ממתינים שכולם יצטרפו. בינתיים אפשר להציץ בתפקיד שלך ובתפקידים שבמשחק (📜).", "Waiting for everyone to join. Meanwhile, peek at your role and the roles in this game (📜).")}</div>` : ""}
       ${s && s.phase === "night" ? `<div class="bkp-night">🌙 ${T("לילה — עצמו עיניים. המידע שלך יופיע כאן.", "Night — eyes closed. Your info will appear here.")}</div>` : ""}
       ${s && s.notice ? `<div class="bkp-notice">📣 ${esc(s.notice.text)}</div>` : ""}
+      ${window.BKBots ? window.BKBots.talkHtml(s, isHe) : ""}
       ${s && s.today && s.today.block && ["day", "nominate"].includes(s.phase) ? `<div class="bkp-block">⚖️ ${s.today.block.seat ? T(`על הגרדום: <b>${esc(s.today.block.name)}</b> · ${s.today.block.votes} קולות`, `On the block: <b>${esc(s.today.block.name)}</b> · ${s.today.block.votes} votes`) : T(`תיקו על ${s.today.block.votes} — אף אחד לא על הגרדום`, `Tie at ${s.today.block.votes} — nobody on the block`)}</div>` : ""}
       ${s && s.phase === "end" ? `<section class="bkp-card bkp-end-card ${esc(s.winner || "")}"><h2>${s.winner === "good" ? T("🏆 הטובים ניצחו!", "🏆 Good wins!") : T("😈 הרעים ניצחו!", "😈 Evil wins!")}</h2>
         <h3>${T("מי היה מי", "Who was who")}</h3><div class="bkp-reveal-list">${(s.reveal || []).map(x => `<div class="${esc(x.align)}"><i>${x.seat}</i><span>${x.icon || ""}</span><b>${esc(String(x.name).split(" / ")[0])}</b><small>${esc(isHe ? x.he : x.en)}</small></div>`).join("")}</div></section>` : ""}

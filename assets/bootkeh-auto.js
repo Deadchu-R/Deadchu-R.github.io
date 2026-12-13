@@ -1222,6 +1222,7 @@
           <label>${tr("בחירה בלילה (שניות)", "Choosing at night (seconds)")}<input type="number" min="10" max="900" value="${t.choose}" onchange="window.BKAuto.setTime('choose', this.value)"></label>
           <label>${tr("קריאת המידע (שניות)", "Reading the info (seconds)")}<input type="number" min="5" max="600" value="${t.read}" onchange="window.BKAuto.setTime('read', this.value)"></label></div></details>
       ${window.BKSim && window.BKSim.on() ? "" : `<button type="button" class="bk-btn bk-wide bka-stop" onclick="window.BKAuto.stop()">${tr("עצור את המחשב — אני אהיה מספר הסיפורים", "Stop the computer — I'll be the storyteller")}</button>`}`}
+      ${window.BKBots ? window.BKBots.stPanel(true) : ""}
       ${window.BKSim && window.BKSim.on() ? window.BKSim.panel() : ""}
     </div>`;
   }
