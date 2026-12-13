@@ -1,0 +1,337 @@
+/* Bootkeh simulation (window.BKSim) — the computer plays the whole game by itself, on this screen.
+   "🧪 Simulation" in the Setup tab's "How you play" picker deals a game as usual and hands it to the computer storyteller
+   (assets/bootkeh-auto.js), but the players are bots and nothing goes to the game server:
+     - a pretend game server in this page (same calls as assets/bootkeh-cloud.js), kept on this device so a refresh carries on;
+     - bots for every seat: they join, choose at night (evil picks good targets), read their info, nominate, speak,
+       vote and use day abilities (Slayer, Psychopath, Klutz);
+     - the board shows the grimoire (every role, alignment, dead, drunk / poisoned) and a live log: nights, wake-ups,
+       the info each player got, the storyteller's calls (from the computer's notebook), nominations, votes, deaths and the win;
+     - short timers while it runs (your own timers come back at the end), with a 1× / 2× / 4× speed switch.
+   "End the simulation" puts the real game server back, and any live game that was saved on this device before it. */
+(function () {
+  "use strict";
+  const B = () => window.Bootkeh, LV = () => window.BKLive, AU = () => window.BKAuto;
+  const he = () => (B() && B()._state ? B()._state.lang : "he") !== "en";
+  const tr = (h, e) => he() ? h : e;
+  const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const now = () => Date.now();
+  const rnd = a => a.length ? a[Math.floor(Math.random() * a.length)] : null;
+  const clone = x => JSON.parse(JSON.stringify(x == null ? null : x));
+  const REAL = window.BKCloud;   // the real game server (assets/bootkeh-cloud.js loads before this file)
+  const LS = { flag: "bk_sim", store: "bk_sim_store" };
+
+  // ---- on / off ----
+  // read the switch {on, gid, speed, backup} from this device
+  function flag() { try { return JSON.parse(localStorage.getItem(LS.flag) || "null"); } catch (e) { return null; } }
+  // save the switch (null = off)
+  function setFlag(f) { try { if (f) localStorage.setItem(LS.flag, JSON.stringify(f)); else localStorage.removeItem(LS.flag); } catch (e) {} }
+  // is a simulation running on this device?
+  function on() { const f = flag(); return !!(f && f.on); }
+  // read one saved value as text (null = none)
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  // write one saved value (null = remove it)
+  const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} };
+
+  // =============================================================================================
+  // The pretend game server — the same calls as assets/bootkeh-cloud.js, kept in this page
+  // =============================================================================================
+  let D = null;   // {gid, title, lang, script, scriptName, st, state, p: {key: page}, taken: {}, L: [log]}
+  const W = { game: [], players: [], taken: [] };
+  let dead = false, saveT = null;
+  // keep the pretend server on this device (a refresh carries on)
+  function keep() { clearTimeout(saveT); saveT = setTimeout(() => { if (D && !dead) lsSet(LS.store, JSON.stringify(D)); }, 250); }
+  // the players' pages by seat (what watchPlayers gives)
+  const bySeatPages = () => { const o = {}; for (const d of Object.values(D.p)) o[d.seat] = d; return o; };
+  // the shared game as watchGame gives it
+  const gameView = () => Object.assign({ title: D.title, lang: D.lang, script: D.script || [], scriptName: D.scriptName || "", scriptAuthor: "", st: D.st || null }, D.state);
+  // tell everyone who listens that something changed
+  function fire(kind) {
+    keep();
+    queueMicrotask(() => {
+      if (dead || !D) return;
+      const v = clone(kind === "game" ? gameView() : kind === "players" ? bySeatPages() : D.taken);
+      W[kind].forEach(cb => { try { cb(clone(v)); } catch (e) { console.warn(e); } });
+    });
+  }
+  // add a line to the live log
+  function log(icon, text) { if (!D) return; D.L.push({ at: now(), icon, text: String(text) }); if (D.L.length > 400) D.L.splice(0, D.L.length - 400); keep(); }
+  const pg = key => D && D.p[key];
+  const nameOf = seat => { const d = D && Object.values(D.p).find(x => x.seat === +seat); return d ? String(d.name).split(" / ")[0] : "#" + seat; };
+  // write one dotted key ("nom.voteUntil") into an object
+  function setDeep(o, k, v) { const ks = k.split("."); let x = o; for (let i = 0; i < ks.length - 1; i++) x = x[ks[i]] = (x[ks[i]] && typeof x[ks[i]] === "object") ? x[ks[i]] : {}; x[ks[ks.length - 1]] = v; }
+  // log what a change of the shared game means (a new phase, an announcement, a nomination, a vote opening)
+  function logState(was, st) {
+    if (was.phase !== st.phase || was.day !== st.day) {
+      const t = { night: tr(`לילה ${st.day}`, `Night ${st.day}`), day: tr(`יום ${st.day}`, `Day ${st.day}`), dawn: tr(`בוקר ${st.day}`, `Dawn ${st.day}`), nominate: tr(`ערב ${st.day} — האשמות`, `Evening ${st.day} — nominations`), end: tr("סוף המשחק", "Game over") }[st.phase];
+      if (t) log(st.phase === "night" ? "🌙" : st.phase === "end" ? "🏁" : st.phase === "nominate" ? "⚖️" : "☀️", t);
+    }
+    if (st.notice && st.notice.id && (!was.notice || was.notice.id !== st.notice.id)) log("📣", st.notice.text);
+    if (st.nom && st.nom.open && (!was.nom || was.nom.id !== st.nom.id)) log("⚖️", tr(`${st.nom.byName} מאשים את ${st.nom.onName}`, `${st.nom.byName} nominates ${st.nom.onName}`));
+    if (st.nom && st.nom.stage === "vote" && !(was.nom && was.nom.id === st.nom.id && was.nom.stage === "vote")) log("🗳️", tr("ההצבעה נפתחה", "Voting is open"));
+    (st.seats || []).forEach(s => { const o = (was.seats || []).find(x => x.seat === s.seat); if (o && o.alive && !s.alive) log("💀", tr(`${s.name} מת`, `${s.name} died`)); });
+  }
+  // a pretend server with the same calls as BKCloud
+  function makeCloud() {
+    const C = { ok: true, sim: true };
+    C.ready = Promise.resolve();
+    C.createGame = async (title, players, hours, lang, script, st) => {
+      const gid = "sim" + Math.random().toString(36).slice(2, 10), keys = {}, links = {};
+      const sc = Array.isArray(script) ? { roles: script } : (script || { roles: [] });
+      D = { gid, title: String(title || ""), lang: lang || "he", st: st ? { name: st.name || "", photo: "" } : null, scriptName: sc.name || "",
+        script: (sc.roles || []).slice(0, 40).map(r => ({ id: r.id, icon: r.icon || "", type: r.type || "", name_he: r.name_he || "", name_en: r.name_en || "", ability_he: r.ability_he || "", ability_en: r.ability_en || "" })),
+        state: { phase: "lobby", day: 1, seats: players.map(p => ({ seat: p.seat, name: String(p.name || ""), alive: p.alive !== false, ghost: true, photo: "" })), nom: null, notice: null, rev: 1 },
+        p: {}, taken: {}, L: [] };
+      for (const p of players) {
+        const key = "k" + p.seat + Math.random().toString(36).slice(2, 8), r = p.role || {}; keys[p.seat] = key;
+        D.p[key] = { seat: p.seat, name: String(p.name || ""), lang: D.lang, roleId: r.id || "", icon: r.icon || "", type: r.type || "", name_en: r.name_en || "", name_he: r.name_he || "",
+          ability_en: r.ability_en || "", ability_he: r.ability_he || "", alignment: p.alignment || "good", info: String(p.info || ""),
+          log: p.info ? [{ label: "", text: String(p.info), at: now() }] : [], vote: null, defense: null, wake: null, act: null, seen: null };
+        links[p.seat] = location.href.split(/[?#]/)[0] + "?g=" + gid + "&k=" + key;
+      }
+      dead = false;
+      const saved = { gameId: gid, keys, links, join: location.href.split(/[?#]/)[0] + "?g=" + gid + "&join=1", expiresAt: now() + 6 * 3600e3, title };
+      lsSet("bk_live_game", JSON.stringify(saved));
+      log("🧪", tr(`הסימולציה התחילה: ${players.length} שחקנים`, `The simulation started: ${players.length} players`));
+      keep();
+      return saved;
+    };
+    C.updateInfo = async (gid, key, info) => { const d = pg(key); if (d) { d.info = String(info || ""); fire("players"); } };
+    C.setState = async (gid, patch) => {
+      if (!D) return; const was = clone(D.state);
+      for (const [k, v] of Object.entries(patch)) setDeep(D.state, k, clone(v === undefined ? null : v));
+      D.state.rev = (D.state.rev || 0) + 1;
+      logState(was, D.state); fire("game");
+    };
+    C.pushInfos = async (gid, items) => {
+      for (const it of items) { const d = pg(it.key); if (!d) continue; d.info = String(it.text || ""); d.log.push({ label: String(it.label || ""), text: d.info, at: now() }); log("📜", `${nameOf(d.seat)}: ${d.info}`); }
+      fire("players");
+    };
+    C.watchPlayers = async (gid, cb) => { W.players.push(cb); if (D) cb(clone(bySeatPages())); return () => { W.players = W.players.filter(x => x !== cb); }; };
+    C.watchGame = async (gid, cb) => { W.game.push(cb); cb(D && D.gid === gid ? clone(gameView()) : null); return () => { W.game = W.game.filter(x => x !== cb); }; };
+    C.watchTaken = async (gid, cb) => { W.taken.push(cb); cb(clone(D ? D.taken : {})); return () => { W.taken = W.taken.filter(x => x !== cb); }; };
+    C.watchClaims = async (gid, cb) => { const o = {}; if (D) Object.keys(D.taken).forEach(s => { o[s] = "bot"; }); cb(o); return () => {}; };
+    C.watchPlayer = async (gid, key, cb) => { const d = pg(key); if (!d) cb(null, "ended"); else cb(clone(d)); return () => {}; };
+    C.vote = async (gid, key, nomId, v) => { const d = pg(key); if (d) { d.vote = { nom: nomId, v: v === "yes" ? "yes" : "no", at: now() }; fire("players"); } };
+    C.wake = async (gid, key, w) => { const d = pg(key); if (!d) return; d.wake = w || null; if (w && w.text) log("👁️", `${nameOf(d.seat)}: ${w.text}`); fire("players"); };
+    C.act = async (gid, key, wakeId, targets, roles) => { const d = pg(key); if (d) { d.act = { wake: wakeId, targets: (targets || []).map(Number), roles: (roles || []).map(String), at: now() }; fire("players"); } };
+    C.dayAct = async (gid, key, kind, targets) => { const d = pg(key); if (d) { d.act = { wake: null, kind: String(kind), targets: (targets || []).map(Number), roles: [], at: now() }; fire("players"); } };
+    C.setFields = async (gid, key, f) => { const d = pg(key); if (d) { if ("spent" in f) d.spent = f.spent; fire("players"); } };
+    C.setRole = async (gid, key, r, alignment) => {
+      const d = pg(key); if (!d) return;
+      Object.assign(d, { roleId: r.id || "", icon: r.icon || "", type: r.type || "", name_en: r.name_en || "", name_he: r.name_he || "", ability_en: r.ability_en || "", ability_he: r.ability_he || "", alignment: alignment || "good" });
+      log("🔄", tr(`${nameOf(d.seat)} עכשיו ${r.name_he || r.id} (${alignment === "evil" ? "רע" : "טוב"})`, `${nameOf(d.seat)} is now the ${r.name_en || r.id} (${alignment || "good"})`));
+      fire("players");
+    };
+    C.seen = async (gid, key, at) => { const d = pg(key); if (d) { d.seen = { at: at || 0, when: now() }; fire("players"); } };
+    C.defend = async (gid, key, nomId, text) => { const d = pg(key); if (d) { d.defense = { nom: nomId, text: String(text || ""), at: now() }; fire("players"); } };
+    C.releaseSeat = async (gid, seat) => { if (D) { delete D.taken[seat]; fire("taken"); } };
+    C.claimSeat = async (gid, seat) => { if (!D) throw new Error("taken"); D.taken[seat] = true; fire("taken"); const d = Object.values(D.p).find(x => x.seat === +seat); return d ? Object.keys(D.p).find(k => D.p[k] === d) : null; };
+    C.endGame = async gid => { dead = true; lsSet(LS.store, null); try { const s = JSON.parse(lsGet("bk_live_game") || "null"); if (s && s.gameId === gid) lsSet("bk_live_game", null); } catch (e) {} };
+    C.cleanup = async () => {};
+    C.saved = () => { try { const s = JSON.parse(lsGet("bk_live_game") || "null"); return s && s.expiresAt > now() ? s : null; } catch (e) { return null; } };
+    return C;
+  }
+  const FAKE = makeCloud();
+  // the key of a seat's page
+  const keyOf = seat => D && Object.keys(D.p).find(k => D.p[k].seat === +seat);
+
+  // =============================================================================================
+  // The bots — every seat plays by itself
+  // =============================================================================================
+  const truth = seat => (B()._state.players || []).find(p => p.seat === +seat) || null;
+  const evil = seat => { const p = truth(seat); return !!p && p.alignment === "evil"; };
+  const shownId = seat => { const p = truth(seat); return p ? ((window.BKRules && window.BKRules.shown && window.BKRules.shown(p)) || p.role || {}).id : ""; };
+  const SAY = {
+    acc: [["משהו בסיפור שלו לא מסתדר לי.", "Something in their story doesn't add up."], ["המידע שלי מצביע עליו.", "My info points at them."], ["הוא שתק מדי כל היום.", "They were far too quiet all day."], ["עדיף לבדוק אותו עכשיו מאשר להצטער מחר.", "Better to test them now than be sorry tomorrow."]],
+    def: [["אני טוב, ויש לי מידע שיוכיח את זה מחר.", "I'm good, and my info will prove it tomorrow."], ["אם תוציאו אותי להורג תאבדו מידע חשוב.", "Execute me and you lose important info."], ["תבדקו את מי שהאשים אותי.", "Look at whoever nominated me."], ["אני מוכן לחשוף את התפקיד שלי.", "I'm ready to reveal my role."]]
+  };
+  const say = k => { const x = rnd(SAY[k]); return he() ? x[0] : x[1]; };
+  // how fast the simulation runs (1, 2 or 4)
+  const speed = () => { const f = flag(); return f && [1, 2, 4].includes(f.speed) ? f.speed : 2; };
+  // seconds the bots wait before moving the day / the speeches / the evening on
+  const beat = () => ({ 1: 10, 2: 5, 4: 2 })[speed()];
+  const chance = x => Math.random() < Math.min(0.95, x * speed());
+  let bot = null, mark = { key: "", at: 0 };
+  // when the current step started (to move it on after a few seconds)
+  function since(key) { if (mark.key !== key) mark = { key, at: now() }; return (now() - mark.at) / 1000; }
+  // one move of every bot (several times a second)
+  function botTick() {
+    if (!on() || !D || dead || !AU()) return;
+    const a = AU()._S && AU()._S(); if (a && a.paused) return;
+    const st = D.state; if (!st || st.phase === "end") return;
+    const seats = st.seats || [], living = seats.filter(s => s.alive).map(s => s.seat);
+    let changed = false;
+    if (st.phase === "lobby") {   // the bots take their seats one by one
+      const free = seats.map(s => s.seat).filter(s => !D.taken[s]);
+      if (free.length && chance(0.5)) { const s = free[0]; D.taken[s] = true; log("✋", tr(`${nameOf(s)} הצטרף`, `${nameOf(s)} joined`)); fire("taken"); }
+      return;
+    }
+    for (const d of Object.values(D.p)) {
+      const me = d.seat, w = d.wake;
+      // a wake-up: choose (evil prefers good targets; a Goblin claims itself)
+      if (w && !(d.act && d.act.wake === w.id) && chance(0.3)) {
+        if (/גובלין|Goblin/i.test(w.text || "")) { d.act = { wake: w.id, targets: [me], roles: [], at: now() }; log("🎯", tr(`${nameOf(me)} בחר בעצמו`, `${nameOf(me)} chose themselves`)); changed = true; continue; }
+        let pool = (w.dead ? seats.map(s => s.seat) : living).filter(s => w.self || s !== me);
+        const n = w.once && Math.random() < 0.3 ? 0 : Math.max(0, +w.n || 0), targets = [];
+        const tried = (D.tried = D.tried || {})[me] = D.tried[me] || [];   // an evil bot doesn't keep hitting a player who didn't die (a Soldier)
+        for (let i = 0; i < n && pool.length; i++) {
+          const good = pool.filter(s => !evil(s)), fresh = good.filter(s => !tried.includes(s)), pref = evil(me) ? (fresh.length ? fresh : good) : pool, x = rnd(pref.length ? pref : pool);
+          targets.push(x); pool = pool.filter(y => y !== x); if (evil(me)) tried.push(x);
+        }
+        const ids = B()._state.poolIds || [], roles = [];
+        for (let i = 0; i < (w.once && !targets.length ? 0 : Math.max(0, +w.r || 0)); i++) roles.push(rnd(ids));
+        d.act = { wake: w.id, targets, roles, at: now() }; changed = true;
+        const rn = roles.map(id => { const r = B().getRole(id); return r ? (he() ? r.name_he : r.name_en) : id; });
+        log("🎯", targets.length || rn.length ? tr(`${nameOf(me)} בחר: ${[...targets.map(nameOf), ...rn].join(", ")}`, `${nameOf(me)} chose: ${[...targets.map(nameOf), ...rn].join(", ")}`) : tr(`${nameOf(me)} ויתר`, `${nameOf(me)} passed`));
+      }
+      // read the latest info
+      const last = d.log[d.log.length - 1];
+      if (last && (!d.seen || d.seen.at < last.at) && chance(0.35)) { d.seen = { at: last.at, when: now() }; changed = true; }
+    }
+    if (st.phase === "day") {
+      // day abilities now and then (Slayer, Psychopath, a dead Klutz)
+      for (const s of seats) {
+        const id = shownId(s.seat), d = pg(keyOf(s.seat)); if (!d || d.spent || d.act && d.act.kind === "day" && d.act.at > now() - 60e3) continue;
+        const ok = (id === "slayer" && s.alive) || (id === "psychopath" && s.alive) || (id === "klutz" && !s.alive);
+        if (!ok || !chance(0.04)) continue;
+        const pool = living.filter(x => x !== s.seat), pref = evil(s.seat) ? pool.filter(x => !evil(x)) : pool, t = rnd(pref.length ? pref : pool);
+        if (t == null) continue;
+        d.act = { wake: null, kind: "day", targets: [t], roles: [], at: now() }; changed = true;
+        log("⚔️", tr(`${nameOf(s.seat)} משתמש ביכולת היום על ${nameOf(t)}`, `${nameOf(s.seat)} uses a day ability on ${nameOf(t)}`));
+      }
+      if (since("day" + st.day) > beat() * 1.5) { mark.key = ""; AU().skip(); }
+    }
+    if (st.phase === "nominate") {
+      const nom = st.nom, today = st.today || {}, noms = Object.keys(today.by || {}).length;
+      if (nom && nom.open && nom.stage === "defense") {
+        const da = pg(keyOf(nom.by)), dd = pg(keyOf(nom.on));
+        if (da && !(da.defense && da.defense.nom === nom.id) && chance(0.4)) { da.defense = { nom: nom.id, text: say("acc"), at: now() }; changed = true; }
+        if (dd && !(dd.defense && dd.defense.nom === nom.id) && chance(0.4)) { dd.defense = { nom: nom.id, text: say("def"), at: now() }; changed = true; }
+        if (since("def" + nom.id) > beat()) { mark.key = ""; AU().skip(); }
+      } else if (nom && nom.open && nom.stage === "vote") {
+        for (const s of seats) {
+          const d = pg(keyOf(s.seat)); if (!d || !(s.alive || s.ghost) || (d.vote && d.vote.nom === nom.id) || !chance(0.35)) continue;
+          const onEvil = evil(nom.on), p = !s.alive ? 0.3 : evil(s.seat) ? (onEvil ? 0.1 : 0.8) : (s.seat === nom.on ? 0 : onEvil ? 0.75 : 0.45);   // good bots half-guess from their info
+          const v = Math.random() < p ? "yes" : "no";
+          d.vote = { nom: nom.id, v, at: now() }; changed = true;
+          log(v === "yes" ? "✋" : "✖️", tr(`${nameOf(s.seat)} הצביע ${v === "yes" ? "בעד" : "נגד"}`, `${nameOf(s.seat)} voted ${v}`));
+        }
+      } else if (noms < 2 && chance(0.15)) {   // a nomination of a living player (evil names good players; good ones sometimes guess right)
+        const by = living.filter(s => !(today.by || {})[s]), onOk = living.filter(s => !(today.on || {})[s]);
+        const b = rnd(by); if (b != null) {
+          const pool = onOk.filter(x => x !== b), bad = pool.filter(x => evil(x)), pref = evil(b) ? pool.filter(x => !evil(x)) : (bad.length && Math.random() < 0.35 ? bad : pool), t = rnd(pref.length ? pref : pool);
+          if (t != null) { pg(keyOf(b)).act = { wake: null, kind: "nom", targets: [t], roles: [], at: now() }; changed = true; }
+        }
+      } else if (noms >= 2 && !(nom && nom.open) && since("eve" + st.day + "_" + noms) > beat()) { mark.key = ""; AU().skip(); }
+    }
+    if (changed) fire("players");
+  }
+  // start the bots (several moves a second)
+  function runBots() { clearInterval(bot); bot = setInterval(botTick, 400); }
+
+  // =============================================================================================
+  // Start / end
+  // =============================================================================================
+  const FAST_AUTO = { choose: 20, read: 10, vote: 15, start: 3 }, FAST_LIVE = { day: 1, def: 10, win: 12 };
+  // deal a game and let the computer play it, with bots in every seat and the pretend server
+  async function start() {
+    if (!B() || !AU() || !LV()) return;
+    const f0 = flag(); if (f0 && f0.on) { B().setTab("board"); return; }
+    const realSaved = REAL && REAL.saved && REAL.saved();
+    if (realSaved && !confirm(tr("יש משחק חי שמור במכשיר הזה. הסימולציה תשים אותו בצד ותחזיר אותו כשתסיים. להמשיך?", "A live game is saved on this device. The simulation will put it aside and bring it back when you end it. Go on?"))) return;
+    const backup = { live: lsGet("bk_live_game"), auto: lsGet("bk_auto"), times: lsGet("bk_times"), atimes: lsGet("bk_auto_times") };
+    lsSet("bk_live_game", null); lsSet("bk_auto", null);
+    lsSet("bk_times", JSON.stringify(FAST_LIVE)); lsSet("bk_auto_times", JSON.stringify(FAST_AUTO));
+    setFlag({ on: true, gid: null, speed: 2, backup });
+    window.BKCloud = FAKE; D = null; dead = false;
+    await AU().start({ quiet: true });
+    if (!D || !AU().owns()) { await end(true); return; }
+    const f = flag(); f.gid = D.gid; setFlag(f);
+    document.body.classList.add("bk-sim-on");
+    runBots();
+  }
+  // end the simulation: the real server, your timers and any saved live game come back
+  async function end(silent) {
+    const f = flag(); if (!f) return;
+    clearInterval(bot); bot = null; dead = true;
+    const gid = D && D.gid; D = null;
+    lsSet(LS.store, null); if (gid) { lsSet("bk_auto_s_" + gid, null); lsSet("bk_auto_lead_" + gid, null); lsSet("bk_acts_" + gid, null); }
+    const b = f.backup || {};
+    lsSet("bk_live_game", b.live == null ? null : b.live); lsSet("bk_auto", b.auto == null ? null : b.auto);
+    lsSet("bk_times", b.times == null ? null : b.times); lsSet("bk_auto_times", b.atimes == null ? null : b.atimes);
+    setFlag(null); window.BKCloud = REAL;
+    document.body.classList.remove("bk-sim-on", "bk-auto-on");
+    if (!silent && B()) { B().setTab("setup"); }
+    if (LV()) await LV().attach();
+  }
+  // change how fast it runs
+  function setSpeed(x) { const f = flag(); if (!f) return; f.speed = [1, 2, 4].includes(+x) ? +x : 2; setFlag(f); if (LV()) LV().render(); }
+
+  // =============================================================================================
+  // The board: the grimoire and the live log
+  // =============================================================================================
+  // everything on the board that only the simulation shows (drawn inside the computer's public screen)
+  function panel() {
+    if (!D) return "";
+    const st = D.state, ps = B()._state.players || [], pk = (AU().peek && AU().peek()) || { sick: [] }, sick = new Set(pk.sick || []);
+    const nm = r => r ? (he() ? r.name_he : r.name_en) : "";
+    const grim = ps.map(p => {
+      const s = (st.seats || []).find(x => x.seat === p.seat) || {}, alive = s.alive !== false, th = p.thinks ? B().getRole(p.thinks) : null;
+      const tags = [!alive ? (s.ghost ? "👻 " + tr("יש הצבעה", "has a vote") : "💀 " + tr("מת", "dead")) : "", p.isDrunk ? "🍺 " + tr("שיכור", "Drunk") : "", sick.has(p.seat) && !p.isDrunk ? "🧪 " + tr("מורעל / שיכור", "poisoned / drunk") : "",
+        th && p.role.id !== "philosopher" ? tr("חושב שהוא ", "thinks: ") + nm(th) : ""].filter(Boolean);
+      return `<span class="${p.alignment === "evil" ? "evil" : "good"}${alive ? "" : " dead"}"><b>${p.seat}. ${esc(String(p.name).split(" / ")[0])}</b><small>${p.role.icon || ""} ${esc(nm(p.role))}</small>${tags.length ? `<em>${tags.map(esc).join(" · ")}</em>` : ""}</span>`;
+    }).join("");
+    const a = AU()._S ? AU()._S() : null;
+    const lines = [...D.L, ...((a && a.log) || []).map(x => ({ at: x.at, icon: "📓", text: x.text }))].sort((x, y) => y.at - x.at).slice(0, 160);
+    const t = d => new Date(d).toTimeString().slice(0, 8);
+    return `<section class="bk-lp-sec bks"><h4>🧪 ${tr("סימולציה — הגרימואר", "Simulation — the grimoire")}</h4>
+        <div class="bka-town bks-grim">${grim}</div>
+        <div class="bk-row bks-ctl"><span>${tr("מהירות", "Speed")}</span>${[1, 2, 4].map(x => `<button type="button" class="bk-btn sm${speed() === x ? " pri" : ""}" onclick="window.BKSim.setSpeed(${x})">${x}×</button>`).join("")}</div></section>
+      <section class="bk-lp-sec bks"><h4>📜 ${tr("יומן חי", "Live log")}</h4>
+        <ol class="bks-log">${lines.map(x => `<li><small>${t(x.at)}</small><i>${x.icon || ""}</i><span>${esc(x.text)}</span></li>`).join("")}</ol></section>
+      <button type="button" class="bk-btn bk-wide bka-stop" onclick="window.BKSim.end()">${tr("סיים את הסימולציה", "End the simulation")}</button>`;
+  }
+
+  // ---- the mode in the Setup tab's "How you play" picker ----
+  const MODE = { id: "sim", icon: "🧪", he: "סימולציה — המחשב משחק לבד", en: "Simulation — the computer plays alone",
+    sub_he: "המחשב הוא מספר הסיפורים וגם כל השחקנים. רואים את המשחק על הלוח בזמן אמת, עם כל התפקידים ויומן של כל מה שקורה", sub_en: "The computer is the storyteller and every player. Watch the game on the board in real time, with every role and a log of everything that happens" };
+  // add the mode, and make the main deal button start the simulation when it is picked
+  function addMode() {
+    const ST = window.BKST; if (!ST || !Array.isArray(ST.RUN_MODES) || !B()) return false;
+    if (!ST.RUN_MODES.some(m => m.id === MODE.id)) ST.RUN_MODES.push(MODE);
+    const deal = B().generateGame;
+    if (!deal._sim) { B().generateGame = function (autoSwitch) { if (autoSwitch !== false && ST.mode() === MODE.id) return start(); return deal.apply(this, arguments); }; B().generateGame._sim = true; B().generateGame._auto = deal._auto; }
+    ST.renderPicker();
+    return true;
+  }
+  function addStyles() {
+    if (document.getElementById("bkSimCss")) return;
+    const s = document.createElement("style"); s.id = "bkSimCss";
+    s.textContent = `
+      .bks, .bks * { overflow-wrap: anywhere; min-width: 0; }
+      .bks-grim span em { font-style: normal; font-size: 11.5px; opacity: .9; margin-top: 3px; color: var(--bk-gold, #e3c27a); }
+      .bks-grim span.evil { border-color: rgba(255,120,120,.45); } .bks-grim span.good { border-color: rgba(130,180,255,.35); }
+      .bks-ctl { align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; } .bks-ctl span { opacity: .8; font-size: 13px; }
+      .bks-log { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.45; }
+      .bks-log li { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; padding: 4px 6px; border-radius: 8px; background: rgba(0,0,0,.16); }
+      .bks-log small { opacity: .6; font-variant-numeric: tabular-nums; } .bks-log i { font-style: normal; }`;
+    document.head.appendChild(s);
+  }
+  // on load: the mode in Setup; a simulation that was running here carries on
+  function boot() {
+    addStyles(); addMode();
+    if (on()) { document.body.classList.add("bk-sim-on"); runBots(); }
+  }
+  // a refresh during a simulation: put the pretend server in place before the rest of the page reads it
+  (function restore() {
+    if (!on()) return;
+    try { D = JSON.parse(lsGet(LS.store) || "null"); } catch (e) { D = null; }
+    if (D && D.gid) { window.BKCloud = FAKE; return; }
+    const b = (flag() || {}).backup || {};   // nothing to carry on: give everything back
+    lsSet("bk_live_game", b.live == null ? null : b.live); lsSet("bk_auto", b.auto == null ? null : b.auto);
+    lsSet("bk_times", b.times == null ? null : b.times); lsSet("bk_auto_times", b.atimes == null ? null : b.atimes); setFlag(null);
+  })();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 40)); else setTimeout(boot, 40);
+
+  window.BKSim = { on, start, end: () => end(false), setSpeed, panel, _D: () => D };
+})();

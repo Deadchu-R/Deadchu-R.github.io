@@ -65,10 +65,11 @@
   // =============================================================================================
   // Start: deal in secret, make the pages, and hand the game to the computer
   // =============================================================================================
-  async function start() {
+  async function start(opt) {
+    const quiet = !!(opt && opt.quiet);   // the simulation (assets/bootkeh-sim.js) starts without asking and without the group link
     if (!B() || !LV() || !C()) return;
     if (C().ok === false) { alert(tr("אין חיבור לשרת המשחק — אי אפשר להפעיל משחק חי.", "No connection to the game server — can't run a live game.")); return; }
-    if (!confirm(tr("המחשב יחלק את התפקידים בסוד וינהל את כל המשחק: לילות, מידע, האשמות, הצבעות וניצחון.\n\nהמסך הזה יראה רק מה שכולם רואים, כך שגם מי שמחזיק אותו יכול לשחק. כל שחקן צריך טלפון. השאר את הדף פתוח עד סוף המשחק.\n\nלהתחיל?",
+    if (!quiet && !confirm(tr("המחשב יחלק את התפקידים בסוד וינהל את כל המשחק: לילות, מידע, האשמות, הצבעות וניצחון.\n\nהמסך הזה יראה רק מה שכולם רואים, כך שגם מי שמחזיק אותו יכול לשחק. כל שחקן צריך טלפון. השאר את הדף פתוח עד סוף המשחק.\n\nלהתחיל?",
       "The computer will deal the roles in secret and run the whole game: nights, info, nominations, votes and the win.\n\nThis screen shows only what everyone sees, so whoever holds it can play too. Every player needs a phone. Keep this page open until the game ends.\n\nStart?"))) return;
     document.body.classList.add("bk-auto-on");
     setFlag({ on: true, gid: null });
@@ -84,7 +85,7 @@
       setFlag({ on: true, gid: g.gameId }); A = null; S(); note(tr("המחשב חילק תפקידים והתחיל לנהל את המשחק.", "The computer dealt the roles and took over the game."));
       B().setTab("board");
       await LV().attach();
-      LV().groupSend();
+      if (!quiet) LV().groupSend();
     } catch (e) {
       setFlag(null); document.body.classList.remove("bk-auto-on");
       alert(tr("לא הצלחתי להתחיל: ", "Couldn't start: ") + (e.message || e));
@@ -191,16 +192,24 @@
     ps.filter(p => p.role.id === "no_dashii" && live(g, p)).forEach(nd => tfNeighbours(g, nd).forEach(s => out.add(s)));
     for (const [ls, host] of Object.entries(g.lleech)) { const l = bySeat(ls); if (l && l.role.id === "lleech" && live(g, l)) out.add(host); }
     if (ps.some(p => p.role.id === "vigormortis" && live(g, p))) Object.values(g.vigor).forEach(s => { if (s != null) out.add(s); });
+    if (ps.some(p => ["spy", "widow"].includes(p.role.id))) g.spyEver = true;   // jinx: if the Spy or the Widow is (or has been) in play, the Damsel is poisoned
+    if (g.spyEver) ps.filter(p => p.role.id === "damsel").forEach(p => out.add(p.seat));
     return out;
+  }
+  // a drunk / poisoned status is on at time T (one made by a character's ability ends when that player dies or changes character)
+  function stOn(g, x, seat, T) {
+    if (x.seat !== seat || x.from > T || T > x.until) return false;
+    if (x.by == null) return true;
+    const s = bySeat(x.by); return !!s && (live(g, s) || kept(g, s)) && (!x.role || abil(s) === x.role);
   }
   // is this player's ability NOT working at time T (the Drunk, poisoned, drunk from an ability, or only thinks they have it)
   function sick(g, p, T) {
     if (!p || p.isDrunk || fakeAbility(p)) return true;
-    if (g.st.some(x => x.seat === p.seat && x.from <= T && T <= x.until)) return true;
+    if (g.st.some(x => stOn(g, x, p.seat, T))) return true;
     return lasting(g).has(p.seat);
   }
   // every player whose ability doesn't work at time T (for the info and the day)
-  const sickSeats = (g, T) => P().filter(p => p.isDrunk || g.st.some(x => x.seat === p.seat && x.from <= T && T <= x.until) || lasting(g).has(p.seat)).map(p => p.seat);
+  const sickSeats = (g, T) => P().filter(p => p.isDrunk || g.st.some(x => stOn(g, x, p.seat, T)) || lasting(g).has(p.seat)).map(p => p.seat);
   // Spy / Recluse: how a player registers to one ability right now — the storyteller sometimes uses the "wrong" way
   function reg(q, memo) {
     if (memo && memo[q.seat]) return memo[q.seat];
@@ -228,11 +237,20 @@
       if (g.dayAlive && g.dayOf === day - 1) n.died = g.dayAlive.filter(s => !((st.seats || []).find(x => x.seat === s) || {}).alive);
       save();
       if (g.gossipWake && g.gossipWake.day !== day) { const s = g.gossipWake.seat; g.gossipWake = null; if (X().key(s)) await C().wake(X().ST.gid, X().key(s), null).catch(() => {}); }
+      for (const q of Object.values(g.ask || {})) if (!q.done) { q.done = true; if (X().key(q.seat)) await C().wake(X().ST.gid, X().key(q.seat), null).catch(() => {}); }
       // night 1: the Minions and the Demon learn each other (and the bluffs) before anyone chooses, as in the real night order
       if (first) {
         const evil = P().filter(p => ["minion", "demon"].includes(R().shown(p).type) && p.firstNightInfo && X().key(p.seat));
         evil.forEach(p => { n.early[p.seat] = 1; }); save();
         if (evil.length) await C().pushInfos(X().ST.gid, evil.map(p => ({ key: X().key(p.seat), text: p.firstNightInfo, label: label() })));
+        const et = P().find(p => p.role.id === "evil_twin"), gt = et && !g.twin && rnd(P().filter(q => q.alignment === "good" && q !== et));
+        if (gt) {
+          g.twin = { e: et.seat, g: gt.seat }; save();
+          note(tr(`התאום הרשע (${N(et)}) והתאום הטוב (${N(gt)}) מכירים זה את זה.`, `The Evil Twin (${N(et)}) and the good twin (${N(gt)}) know each other.`));
+          await C().pushInfos(X().ST.gid, [et, gt].filter(x => X().key(x.seat)).map(x => ({ key: X().key(x.seat), label: label(), text: x === et
+            ? tr(`👯 התאום שלך: ${N(gt)}, ${rname(gt.role)} (טוב). אם הוא יוצא להורג — הרעים מנצחים.`, `👯 Your twin: ${N(gt)}, the ${rname(gt.role)} (good). If they are executed, evil wins.`)
+            : tr(`👯 יש לך תאום רשע: ${N(et)}, התאום הרשע. אם תוצא להורג — הרעים מנצחים, והטובים לא ינצחו כל עוד שניכם חיים.`, `👯 You have an evil twin: ${N(et)}, the Evil Twin. If you are executed, evil wins — and good can't win while you both live.`) })));
+        }
       }
       if (st.seats) { X().mirrorLocal(st.seats); X().ST.run = null; }   // the dead don't wake, even if this page missed a death
       await LV().broadcastNight();
@@ -250,8 +268,10 @@
       n.stage = "resolve"; save();
     }
     if (n.stage === "resolve") { n.stage = "apply"; n.E = engine(n, st, first); n.pi = 0; save(); }
-    if (n.stage === "apply") { await applyPlan(n); n.stage = n.E.alh ? "alh" : "raven0"; save(); }
-    if (n.stage === "alh") { if (!(await alh(n, st))) return; n.stage = "raven0"; save(); }
+    if (n.stage === "apply") { await applyPlan(n); n.stage = n.E.alh ? "alh" : "barber0"; save(); }
+    if (n.stage === "alh") { if (!(await alh(n, st))) return; n.stage = "barber0"; save(); }
+    if (n.stage === "barber0") { n.stage = (await barberWake(n, st)) ? "barber" : "raven0"; save(); }
+    if (n.stage === "barber") { if (!(await barberSwap(n))) return; n.stage = "raven0"; save(); }
     if (n.stage === "raven0") await ravenWake(n, st, first);
     if (n.stage === "raven") {
       if (!actOf(n.raven.seat, n.raven.id) && now() < n.until) return;
@@ -353,16 +373,24 @@
         if (id === "po" && !t.length) E.g.po[p.seat] = true;
         continue;
       }
+      // the Goon: the first player to choose them tonight is drunk until dusk, and the Goon turns to that player's alignment
+      const goon = t.map(bySeat).find(q => q && q !== p && abil(q) === "goon" && live(E.g, q) && !isSick(q));
+      if (goon && !E.goonHit) {
+        E.goonHit = goon.seat; addSt(E, p.seat, T, T + 1, goon.seat);
+        if (goon.alignment !== p.alignment) { E.effects.push({ kind: "align", seat: goon.seat, align: p.alignment }); msg(goon.seat, p.alignment === "evil" ? "🎭 מישהו בחר בך הלילה — עכשיו אתה בצד הרע." : "🎭 מישהו בחר בך הלילה — עכשיו אתה בצד הטוב.", p.alignment === "evil" ? "🎭 Someone chose you tonight — you are now evil." : "🎭 Someone chose you tonight — you are now good."); }
+        say(`${N(p)} (${rname(p.role)}) בחר בבריון ${N(goon)} ראשון — שיכור עד הערב, והבריון עובר לצד ${p.alignment === "evil" ? "הרע" : "הטוב"}.`, `${N(p)} (${rname(p.role)}) chose the Goon ${N(goon)} first — drunk until dusk, and the Goon turns ${p.alignment}.`);
+        continue;
+      }
       switch (id) {
-        case "sailor": if (t[0]) { const d = rnd([p.seat, t[0]]); addSt(E, d, T, T + 1); say(`המלח ו־${N(bySeat(t[0]))}: ${N(bySeat(d))} שיכור עד הערב.`, `Sailor & ${N(bySeat(t[0]))}: ${N(bySeat(d))} is drunk until dusk.`); } break;
-        case "innkeeper": if (t.length) { t.forEach(s => E.noDie.push(s)); const d = rnd(t); addSt(E, d, T, T + 1); say(`בעל הפונדק מגן על ${t.map(s => N(bySeat(s))).join(", ")}; ${N(bySeat(d))} שיכור עד הערב.`, `Innkeeper protects ${t.map(s => N(bySeat(s))).join(", ")}; ${N(bySeat(d))} is drunk until dusk.`); } break;
+        case "sailor": if (t[0]) { const d = rnd([p.seat, t[0]]); addSt(E, d, T, T + 1, p.seat); say(`המלח ו־${N(bySeat(t[0]))}: ${N(bySeat(d))} שיכור עד הערב.`, `Sailor & ${N(bySeat(t[0]))}: ${N(bySeat(d))} is drunk until dusk.`); } break;
+        case "innkeeper": if (t.length) { t.forEach(s => E.noDie.push(s)); const d = rnd(t); addSt(E, d, T, T + 1, p.seat); say(`בעל הפונדק מגן על ${t.map(s => N(bySeat(s))).join(", ")}; ${N(bySeat(d))} שיכור עד הערב.`, `Innkeeper protects ${t.map(s => N(bySeat(s))).join(", ")}; ${N(bySeat(d))} is drunk until dusk.`); } break;
         case "courtier": if (rr[0]) { const h = P().find(q => q.role.id === rr[0]); const r = B().getRole(rr[0]);
-          if (h) { addSt(E, h.seat, T, T + 5); say(`איש החצר בחר ב${nm(r)}: ${N(h)} שיכור 3 לילות ו־3 ימים.`, `Courtier chose the ${nm(r)}: ${N(h)} is drunk for 3 nights and 3 days.`); } else say(`איש החצר בחר ב${nm(r)} — לא במשחק.`, `Courtier chose the ${nm(r)} — not in play.`); } break;
+          if (h) { addSt(E, h.seat, T, T + 5, p.seat); say(`איש החצר בחר ב${nm(r)}: ${N(h)} שיכור 3 לילות ו־3 ימים.`, `Courtier chose the ${nm(r)}: ${N(h)} is drunk for 3 nights and 3 days.`); } else say(`איש החצר בחר ב${nm(r)} — לא במשחק.`, `Courtier chose the ${nm(r)} — not in play.`); } break;
         case "exorcist": if (t[0]) { const q = bySeat(t[0]);
           if (E.g.exo[p.seat] === t[0]) { say(`המגרש בחר שוב ב־${N(q)} כמו אתמול — אסור, אין השפעה.`, `The Exorcist chose ${N(q)} again — not allowed, no effect.`); break; }
           E.g.exo[p.seat] = t[0];
           if (q && q.role.type === "demon") { E.exo.push(q.seat); msg(q.seat, `✝️ המגרש בחר בך: ${N(p)} הוא המגרש. הלילה אתה לא מתעורר — אין הריגה.`, `✝️ The Exorcist chose you: ${N(p)} is the Exorcist. Tonight you don't wake — no kill.`); say(`המגרש (${N(p)}) בחר בשד ${N(q)} — השד לא פועל הלילה.`, `The Exorcist (${N(p)}) chose the Demon ${N(q)} — it doesn't act tonight.`); } } break;
-        case "poisoner": if (t[0]) { addSt(E, t[0], T, T + 1); say(`המרעיל הרעיל את ${N(bySeat(t[0]))}.`, `The Poisoner poisoned ${N(bySeat(t[0]))}.`); } break;
+        case "poisoner": if (t[0]) { addSt(E, t[0], T, T + 1, p.seat); say(`המרעיל הרעיל את ${N(bySeat(t[0]))}.`, `The Poisoner poisoned ${N(bySeat(t[0]))}.`); } break;
         case "witch": if (t[0]) { E.g.witch = { seat: t[0], day, by: p.seat }; say(`המכשפה קיללה את ${N(bySeat(t[0]))}: אם יאשים מחר — ימות.`, `The Witch cursed ${N(bySeat(t[0]))}: if they nominate tomorrow, they die.`); } break;
         case "butler": if (t[0]) E.g.butler[p.seat] = { master: t[0], day }; break;
         case "monk": if (t[0] && t[0] !== p.seat) E.protD.push(t[0]); break;
@@ -409,8 +437,8 @@
     }
     return E;
   }
-  // a status: drunk / poisoned from…until (time points)
-  function addSt(E, seat, from, until) { E.g.st.push({ seat, from, until }); }
+  // a status: drunk / poisoned from…until (time points); by = the player whose ability made it (it ends if they die)
+  function addSt(E, seat, from, until, by) { const s = by != null ? bySeat(by) : null; E.g.st.push(s ? { seat, from, until, by: s.seat, role: abil(s) } : { seat, from, until }); }
   // can this player die now? (who can't: the Sailor, the Innkeeper's and Tea Lady's, the Monk's / Soldier from the Demon, the Lleech while its host lives)
   function canDie(E, q, src) {
     if (!q || !live(E.g, q) || E.deaths.includes(q.seat)) return false;
@@ -435,14 +463,25 @@
     if (q.role.id === "zombuul" && !E.g.zomb[seat]) { E.g.zomb[seat] = "fake"; E.deaths.push(seat); E.fake.push(seat); say(`הזומבול (${N(q)}) "מת" בפעם הראשונה — נראה מת, אבל עדיין חי.`, `The Zombuul (${N(q)}) "dies" for the first time — looks dead, but lives on.`); return true; }
     if (q.role.id === "zombuul" && E.g.zomb[seat] === "fake") { E.g.zomb[seat] = "dead"; say(`הזומבול (${N(q)}) מת באמת.`, `The Zombuul (${N(q)}) truly dies.`); }
     else { E.deaths.push(seat); say(`${N(q)} מת${by || ` (${src === "demon" || src === "bounced" ? "השד" : "?"})`}.`, `${N(q)} dies${by || ` (${src === "demon" || src === "bounced" ? "the Demon" : "?"})`}.`); }
+    if (src === "demon" || src === "bounced") {
+      (E.dk = E.dk || []).push(seat);
+      for (const gm of P().filter(x => abil(x) === "grandmother" && x !== q && live(E.g, x) && !sick(E.g, x, T) && grandchild(E.g, x) === +seat)) die(E, gm.seat, "force", tr("השד הרג את הנכד שלה", "the Demon killed her grandchild"));
+    }
     afterDeath(E.g, q, T, (s, w) => die(E, s, "force", w), say);
     return true;
+  }
+  // the Grandmother's grandchild (the player named in her night-1 info)
+  function grandchild(g, p) {
+    g.gc = g.gc || {};
+    if (!(p.seat in g.gc)) { const txt = String(p.firstNightInfo || ""), hit = P().filter(q => q !== p && q.name && txt.includes(String(q.name))).sort((a, b) => String(b.name).length - String(a.name).length)[0]; g.gc[p.seat] = hit ? hit.seat : null; }
+    return g.gc[p.seat];
   }
   // what a death sets off: the Lleech dies with its host, the Moonchild chooses, the Sweetheart makes someone drunk, the Pukka's poison ends
   function afterDeath(g, q, T, kill, say) {
     if (g.pukka === q.seat) g.pukka = null;
     for (const [ls, host] of Object.entries(g.lleech)) if (host === q.seat) { const l = bySeat(ls); if (l && live(g, l)) { say(`המארח של הלי'ץ' מת — הלי'ץ' (${N(l)}) מת איתו.`, `The Lleech's host died — the Lleech (${N(l)}) dies too.`); kill(l.seat, tr("המארח מת", "its host died")); } }
     if (q.role.id === "moonchild") { g.moon = { seat: q.seat, ok: !sick(g, q, T), target: null, id: null, from: T }; }
+    if (q.role.id === "barber" && !sick(g, q, T)) { g.barber = { night: Math.ceil(T / 2) }; say(`הספר (${N(q)}) מת — הלילה השד יכול להחליף בין התפקידים של שני שחקנים.`, `The Barber (${N(q)}) died — tonight the Demon may swap two players' characters.`); }
     if (q.role.id === "sweetheart" && !sick(g, q, T)) { const d = rnd(P().filter(x => x !== q && live(g, x))); if (d) { g.st.push({ seat: d.seat, from: T, until: FOREVER }); say(`האהובה מתה — ${N(d)} שיכור מעכשיו.`, `The Sweetheart died — ${N(d)} is drunk from now on.`); } }
   }
   // a storyteller choice from bootkeh-rules.js (Pit-Hag, Snake Charmer, Gambler, Philosopher, Cerenovus, Dreamer): the rules' default
@@ -474,6 +513,7 @@
   // change a player's character (a Pit-Hag change keeps their alignment; a Fang Gu jump makes them evil)
   async function changeRole(e) {
     const p = bySeat(e.seat); if (!p) return;
+    if (e.kind === "align") { p.alignment = e.align; B().saveLive && B().saveLive(); await C().setRole(X().ST.gid, X().key(p.seat), p.role, e.align).catch(() => {}); return; }
     const keep = p.alignment;
     await X().applyEffect(e);
     const al = e.keepAlign ? keep : e.align || null;
@@ -502,6 +542,31 @@
     S().g = JSON.parse(JSON.stringify(E.g));
     n.deaths = E.deaths.filter(s => alive(bySeat(s)));
     await Promise.all(Object.keys(n.alh.ids).map(s => C().wake(gid, X().key(+s), null).catch(() => {})));
+    return true;
+  }
+  // the Barber died today or tonight: the Demon may choose two players (not another Demon) to swap characters
+  async function barberWake(n, st) {
+    const g = G(), b = g.barber; if (!b || b.done || b.night !== n.day) return false;
+    b.done = true; save();
+    const d = P().find(p => p.role.type === "demon" && live(g, p) && !n.deaths.includes(p.seat));
+    if (!d || !X().key(d.seat)) return false;
+    const id = "w" + now() + "_barber"; n.barber = { seat: d.seat, id, until: now() + times().choose * 1000 }; save();
+    X().runState(st).woke[d.seat] = id;
+    await C().wake(X().ST.gid, X().key(d.seat), { id, n: 2, r: 0, kinds: null, self: true, dead: false, once: true, night: st.day || 1, text: tr("הספר מת: אפשר לבחור שני שחקנים (לא שד אחר) — התפקידים שלהם יתחלפו. אפשר לדלג.", "The Barber died: you may choose two players (not another Demon) — they swap characters. You may skip.") }).catch(() => {});
+    return true;
+  }
+  // the Demon chose (or the time ran out): swap the two characters, each keeps their alignment
+  async function barberSwap(n) {
+    const bb = n.barber, c = actOf(bb.seat, bb.id);
+    if (!c && now() < bb.until) return false;
+    if (X().key(bb.seat)) await C().wake(X().ST.gid, X().key(bb.seat), null).catch(() => {});
+    const [x, y] = ((c && c.targets) || []).map(bySeat);
+    if (!x || !y || x === y || [x, y].some(q => q.role.type === "demon" && q.seat !== bb.seat)) { note(tr("השד לא החליף תפקידים אחרי מות הספר.", "The Demon swapped no characters after the Barber died.")); return true; }
+    const rx = x.role.id, ry = y.role.id;
+    await changeRole({ kind: "role", seat: x.seat, role: ry, keepAlign: true });
+    await changeRole({ kind: "role", seat: y.seat, role: rx, keepAlign: true });
+    await C().pushInfos(X().ST.gid, [x, y].filter(q => X().key(q.seat)).map(q => ({ key: X().key(q.seat), label: label(), text: tr(`✂️ התפקיד שלך הוחלף: עכשיו את/ה ${rname(q.role)}.`, `✂️ Your character was swapped: you are now the ${rname(q.role)}.`) })));
+    note(tr(`השד החליף בין ${N(x)} ל־${N(y)} (בגלל הספר).`, `The Demon swapped ${N(x)} and ${N(y)} (because of the Barber).`));
     return true;
   }
   // a Ravenkeeper killed tonight wakes to choose
@@ -534,6 +599,20 @@
     if (id === "ravenkeeper" && tg[0] && n.raven && n.raven.seat === p.seat) { const q = tg[0], r = bad ? (rnd(pool().filter(x => x.id !== q.role.id)) || q.role) : reg(q, memo).role; return tr(`${N(q)} הוא ${nm(r)}.`, `${N(q)} is the ${nm(r)}.`); }
     if (id === "undertaker" && !first) { const ex = X().rulesCtx().executedToday; if (!ex) return tr("היום אף אחד לא הוצא להורג.", "Nobody was executed today.");
       const r = bad ? (rnd(pool().filter(x => x.id !== ex.role.id)) || ex.role) : reg(ex, memo).role; return tr(`היום הוצא להורג: ${nm(r)}.`, `Executed today: the ${nm(r)}.`); }
+    if (id === "sage" && n.E && (n.E.dk || []).includes(p.seat)) {   // killed by the Demon: two players, one of them is the Demon (the Recluse might register as it)
+      const d = rnd(ps.filter(q => q !== p && up(q) && reg(q, memo).demon));
+      const two = bad || !d ? ps.filter(q => q !== p && !(q.role.type === "demon")).sort(() => Math.random() - 0.5).slice(0, 2).map(N) : pairWith(p, d);
+      return tr(`השד הרג אותך. אחד מהשניים האלה הוא השד: ${two.join(" או ")}.`, `The Demon killed you. One of these two is the Demon: ${two.join(" or ")}.`);
+    }
+    if (id === "chambermaid" && tg.length === 2) { const k = tg.filter(q => wokeTonight(q, n, first)).length, v = bad ? lie(k, [0, 1, 2]) : k; return tr(`מתוך השניים שבחרת, ${v} התעוררו הלילה בגלל היכולת שלהם.`, `Of the two you chose, ${v} woke tonight because of their ability.`); }
+    if (id === "mathematician") { const k = abnormal(n, first, p), v = bad ? lie(k, [0, 1, 2, k + 1, k + 2]) : k; return tr(`מספר השחקנים שהיכולת שלהם עבדה לא כרגיל מאז הבוקר בגלל יכולת של מישהו אחר: ${v}.`, `Players whose ability worked abnormally since dawn because of another character's ability: ${v}.`); }
+    if (id === "flowergirl" && !first) { const vt = g.voted && g.voted.day === n.day - 1 ? g.voted.seats : [], hit = vt.some(s => { const q = bySeat(s); return q && reg(q, memo).demon; }), v = bad ? !hit : hit;
+      return v ? tr("כן — השד הצביע היום.", "Yes — the Demon voted today.") : tr("לא — השד לא הצביע היום.", "No — the Demon did not vote today."); }
+    if (id === "town_crier" && !first) { const nb = g.nomBy && g.nomBy.day === n.day - 1 ? g.nomBy.seats : [], hit = nb.some(s => { const q = bySeat(s); return q && reg(q, memo).type === "minion"; }), v = bad ? !hit : hit;
+      return v ? tr("כן — משרת האשים מישהו היום.", "Yes — a Minion nominated today.") : tr("לא — אף משרת לא האשים היום.", "No — no Minion nominated today."); }
+    if (id === "juggler" && g.jug && g.jug.seat === p.seat && g.jug.day === n.day - 1 && !g.jug.told) { g.jug.told = 1;
+      const k = g.jug.pairs.filter(([s, r]) => { const q = bySeat(s); return q && reg(q, memo).role.id === r; }).length, v = bad ? lie(k, [0, 1, 2, 3, 4, 5].slice(0, g.jug.pairs.length + 1)) : k;
+      return tr(`מתוך הניחושים שלך היום, ${v} נכונים.`, `Of your guesses today, ${v} were correct.`); }
     if (!first || !(odd || bad) || p.isDrunk) return null;
     // night 1 with a Spy / Recluse in play, or a poisoned player: worked out again now
     if (id === "chef") { let k = 0; for (let i = 0; i < ps.length; i++) if (reg(ps[i], memo).evil && reg(ps[(i + 1) % ps.length], memo).evil) k++; const v = bad ? lie(k, [0, 1, 2]) : k; return tr(`זוגות רעים שיושבים זה ליד זה: ${v}.`, `Pairs of evil players sitting together: ${v}.`); }
@@ -544,6 +623,23 @@
     if (id === "librarian") { const t = rnd(find("outsider")), none = tr("אין אף אאוטסיידר במשחק.", "Zero Outsiders are in play.");
       if (bad) return t ? (Math.random() < 0.5 ? none : fake("outsider")) : fake("outsider"); return t ? pairText(pairWith(p, t), reg(t, memo).role) : none; }
     return null;
+  }
+  // did this player wake tonight because of their own ability (the Chambermaid's question)
+  function wokeTonight(q, n, first) {
+    if (!q || !live(G(), q)) return false;
+    if (n.ids[q.seat] || (n.raven && n.raven.seat === q.seat)) return true;
+    const r = R().shown(q), id = r.id;
+    if (first) return (r.firstNight || 0) > 0 && !["drunk"].includes(id);
+    if (id === "undertaker") return !!X().rulesCtx().executedToday;
+    if (id === "juggler") { const j = G().jug; return !!(j && j.seat === q.seat && j.day === n.day - 1); }
+    return ["empath", "mathematician", "flowergirl", "town_crier", "oracle", "yes_dashii", "spy", "balloonist", "chambermaid", "dreamer", "fortune_teller"].includes(id);
+  }
+  // the Mathematician's number: players (not counting the Drunk's own ability) whose ability tonight didn't work as written
+  // because another character made them drunk or poisoned — or because the Vortox gives false info
+  function abnormal(n, first, math) {
+    const g = G(), T = TN(n.day), vortox = P().some(p => p.role.id === "vortox" && live(g, p) && !sick(g, p, T));
+    return P().filter(q => q !== math && live(g, q) && !q.isDrunk && !fakeAbility(q) && wokeTonight(q, n, first)
+      && (sick(g, q, T) || (vortox && R().shown(q).type === "townsfolk"))).length;
   }
   // write every player's info for tonight and send it to their phones
   async function sendInfo(n, first) {
@@ -557,7 +653,8 @@
       ps.forEach((p, i) => {
         if (before[i] === false && !kept(g, p) && g.zomb[p.seat] !== "fake") return;   // already dead: nothing new
         const raven = n.raven && n.raven.seat === p.seat;
-        if (dead.has(p.seat) && !raven && !fake.has(p.seat)) return;      // killed before they woke
+        const sage = R().shown(p).id === "sage" && ((n.E && n.E.dk) || []).includes(p.seat);
+        if (dead.has(p.seat) && !raven && !fake.has(p.seat) && !sage) return;      // killed before they woke (a Sage the Demon killed still learns)
         let text = infoFor(p, n, first, isBad(p));
         if (text == null) text = before[i] === false ? "" : LV().autoText(p) || "";   // the Vigormortis' Minions / a "dead" Zombuul: no "you are dead" message
         if (first && (n.early || {})[p.seat] && text === p.firstNightInfo) return;   // got it at the start of the night
@@ -609,7 +706,88 @@
         await C().wake(gid, X().key(g.gossipWake.seat), null).catch(() => {});
       }
     }
+    await dayAsks(g, st, day);
   }
+  // a question the computer asks one player by day on their phone (once per kind and day)
+  async function askDay(g, kind, p, day, w) {
+    g.ask = g.ask || {}; const k = kind + "_" + p.seat;
+    if ((g.ask[k] && g.ask[k].day === day) || !X().key(p.seat)) return;
+    const id = "w" + now() + "_" + kind + p.seat; g.ask[k] = { kind, seat: p.seat, day, id }; save();
+    await C().wake(X().ST.gid, X().key(p.seat), Object.assign({ id, n: 1, r: 0, kinds: null, self: false, dead: false, once: true, night: day }, w)).catch(() => {});
+  }
+  // by day: the Juggler (day 1), the Artist (once), the Alsaahir (each day), the Minions' Damsel guess (once), the Savant's visit
+  async function dayAsks(g, st, day) {
+    if (st.phase === "day") {
+      const others = Math.min(5, P().length - 1), evilN = P().filter(q => ["minion", "demon"].includes(q.role.type)).length, damsel = P().some(q => q.role.id === "damsel");
+      for (const p of P().filter(alive)) {
+        const id = R().shown(p).id;
+        if (id === "juggler" && day === 1) await askDay(g, "juggler", p, day, { n: others, r: others, text: tr(`היום הראשון שלך: בחר ${others} שחקנים ו־${others} תפקידים, לפי הסדר — הניחוש הוא פומבי. בלילה תגלה כמה ניחשת נכון.`, `Your first day: choose ${others} players and ${others} characters, in the same order — the guess is public. Tonight you learn how many were right.`) });
+        if (id === "artist" && !(g.artistDone || {})[p.seat]) await askDay(g, "artist", p, day, { n: 1, r: 1, self: true, text: tr("פעם במשחק: שאלה למספר הסיפורים — ”האם השחקן הזה הוא התפקיד הזה?”. תקבל כן או לא. אפשר לדלג.", "Once per game, ask the storyteller: “Is this player this character?” You get yes or no. You may skip.") });
+        if (id === "alsaahir" && evilN) await askDay(g, "alsaahir", p, day, { n: evilN, self: true, text: tr(`ניחוש פומבי (לא חובה): בחר את כל ה${evilN} שהם משרתים או שד. אם צדקת — הטובים מנצחים.`, `A public guess (optional): choose all ${evilN} Minions and Demons. If you're right, good wins.`) });
+        if (p.role.type === "minion" && damsel && !g.damselDone) await askDay(g, "damsel", p, day, { n: 1, text: tr("העלמה במצוקה במשחק. ניחוש פומבי אחד לכל הצוות הרע (לא חובה): מי היא? אם צדקת — הרעים מנצחים.", "The Damsel is in play. One public guess for the whole evil team (optional): who is it? If you're right, evil wins.") });
+        if (id === "savant" && (g.savant || {})[p.seat] !== day) { (g.savant = g.savant || {})[p.seat] = day; save(); const text = savantText(p, day); note(`${N(p)}: ${text}`); await tell(p.seat, text); }
+      }
+    }
+    for (const q of Object.values(g.ask || {})) {
+      if (q.done || q.day !== day) continue;
+      const c = actOf(q.seat, q.id); if (!c) continue;
+      q.done = true; save();
+      if (X().key(q.seat)) await C().wake(X().ST.gid, X().key(q.seat), null).catch(() => {});
+      await answerAsk(g, q, c, st, day);
+    }
+  }
+  // what an answered day question does
+  async function answerAsk(g, q, c, st, day) {
+    const p = bySeat(q.seat), gid = X().ST.gid, T = TD(day), bad = sick(g, p, T), t = (c.targets || []).map(bySeat).filter(Boolean), rr = c.roles || [];
+    const say = async (h, e) => { note(tr(h, e)); await C().setState(gid, { notice: X().notice(tr(h, e)) }); };
+    const roleName = id => nm(B().getRole(id));
+    if (q.kind === "juggler" && t.length) {
+      g.jug = { seat: p.seat, day, pairs: t.map((x, i) => [x.seat, rr[i]]).filter(x => x[1]) }; save();
+      await say(`🤹 ${N(p)} מנחש: ${g.jug.pairs.map(([s, r]) => `${N(bySeat(s))} — ${roleName(r)}`).join(", ")}.`, `🤹 ${N(p)} guesses: ${g.jug.pairs.map(([s, r]) => `${N(bySeat(s))} — ${roleName(r)}`).join(", ")}.`);
+    }
+    if (q.kind === "artist" && t[0] && rr[0]) {
+      (g.artistDone = g.artistDone || {})[p.seat] = 1; save();
+      const truth = reg(t[0]).role.id === rr[0], v = bad ? !truth : truth;
+      note(tr(`האמן (${N(p)}) שאל אם ${N(t[0])} הוא ${roleName(rr[0])} — התשובה: ${v ? "כן" : "לא"}${bad ? " (שיכור/מורעל — תשובה שקרית)" : ""}.`, `The Artist (${N(p)}) asked if ${N(t[0])} is the ${roleName(rr[0])} — answer: ${v ? "yes" : "no"}${bad ? " (drunk/poisoned — false)" : ""}.`));
+      await tell(p.seat, tr(`🎨 שאלת: האם ${N(t[0])} הוא ${roleName(rr[0])}? התשובה: ${v ? "כן" : "לא"}.`, `🎨 You asked: is ${N(t[0])} the ${roleName(rr[0])}? Answer: ${v ? "yes" : "no"}.`));
+    }
+    if (q.kind === "alsaahir" && t.length) {
+      const real = P().filter(x => ["minion", "demon"].includes(x.role.type)).map(x => x.seat).sort().join(","), guess = t.map(x => x.seat).sort().join(",");
+      await say(`🔮 ${N(p)} מנחש בפומבי שהרעים הם: ${t.map(N).join(", ")}.`, `🔮 ${N(p)} publicly guesses the evil players are: ${t.map(N).join(", ")}.`);
+      if (real === guess && !bad) X().ST.win = { team: "good", why: tr(`${N(p)} (אלסאהיר) זיהה נכון את כל המשרתים והשד.`, `${N(p)} (Alsaahir) correctly named every Minion and the Demon.`) };
+      else note(tr("הניחוש של האלסאהיר לא נכון (או שהוא שיכור/מורעל) — המשחק ממשיך.", "The Alsaahir's guess is wrong (or they are drunk/poisoned) — the game goes on."));
+    }
+    if (q.kind === "damsel" && t[0] && !g.damselDone) {
+      g.damselDone = true; save();
+      const d = t[0];
+      await say(`💃 ${N(p)} מנחש בפומבי שהעלמה במצוקה היא ${N(d)}.`, `💃 ${N(p)} publicly guesses that ${N(d)} is the Damsel.`);
+      if (d.role.id === "damsel" && !sick(g, d, T)) X().ST.win = { team: "evil", why: tr(`משרת ניחש נכון שהעלמה במצוקה היא ${N(d)}.`, `A Minion correctly guessed that ${N(d)} is the Damsel.`) };
+      else note(tr("הניחוש של העלמה במצוקה לא נכון (או שהיא מורעלת) — המשחק ממשיך.", "The Damsel guess is wrong (or she is poisoned) — the game goes on."));
+    }
+    if (q.kind === "goblin" && t.some(x => x.seat === p.seat)) {
+      g.gob = { seat: p.seat, day }; save();
+      await say(`🎃 ${N(p)} מצהיר בפומבי: ”אני הגובלין!”`, `🎃 ${N(p)} publicly claims: “I am the Goblin!”`);
+    }
+  }
+  // the Savant's daily visit: two statements, one true and one false (both false while drunk / poisoned / under the Vortox)
+  function savantText(p, day) {
+    const g = G(), T = TD(day), ps = P(), others = ps.filter(q => q !== p), vortox = ps.some(q => q.role.id === "vortox" && live(g, q) && !sick(g, q, T));
+    const bad = sick(g, p, T) || vortox, outs = ps.filter(q => reg(q).type === "outsider").length;
+    const gen = () => {
+      const k = Math.floor(Math.random() * 4), [a, b, c] = others.slice().sort(() => Math.random() - 0.5);
+      if (k === 0 && a) { const ev = Math.random() < 0.5; return { text: tr(`${N(a)} ${ev ? "רע" : "טוב"}.`, `${N(a)} is ${ev ? "evil" : "good"}.`), truth: reg(a).evil === ev }; }
+      if (k === 1) { const v = Math.max(0, outs + rnd([-1, 0, 0, 1])); return { text: tr(`יש ${v} אאוטסיידרים במשחק.`, `There are ${v} Outsiders in play.`), truth: v === outs }; }
+      if (k === 2 && a && b) { const same = Math.random() < 0.5; return { text: tr(`${N(a)} ו־${N(b)} ${same ? "באותו צד" : "בצדדים שונים"}.`, `${N(a)} and ${N(b)} are ${same ? "on the same team" : "on different teams"}.`), truth: (reg(a).evil === reg(b).evil) === same }; }
+      if (a && b && c) return { text: tr(`השד הוא אחד מאלה: ${[a, b, c].map(N).join(", ")}.`, `The Demon is one of: ${[a, b, c].map(N).join(", ")}.`), truth: [a, b, c].some(q => reg(q).demon) };
+      return { text: tr(`יש ${outs} אאוטסיידרים במשחק.`, `There are ${outs} Outsiders in play.`), truth: true };
+    };
+    let tru = null, fal = null, fal2 = null;
+    for (let i = 0; i < 40 && !(tru && fal && fal2); i++) { const x = gen(); if (x.truth && !tru) tru = x; else if (!x.truth) { if (!fal) fal = x; else if (!fal2 && x.text !== fal.text) fal2 = x; } }
+    const two = (bad ? [fal, fal2] : [tru, fal]).filter(Boolean).sort(() => Math.random() - 0.5);
+    return tr(`🧪 ביקור אצל מספר הסיפורים — אחד נכון ואחד לא: (1) ${two[0] ? two[0].text : "?"} (2) ${two[1] ? two[1].text : "?"}`, `🧪 Your visit — one is true, one is false: (1) ${two[0] ? two[0].text : "?"} (2) ${two[1] ? two[1].text : "?"}`);
+  }
+  // remember who nominated / voted today (the Town Crier and the Flowergirl learn it tonight)
+  function track(g, k, day, seat) { if (!g[k] || g[k].day !== day) g[k] = { day, seats: [] }; if (!g[k].seats.includes(seat)) g[k].seats.push(seat); save(); }
   // a death by day: the Lleech dies with its host, the Moonchild will choose, the Sweetheart makes someone drunk
   async function dayDeath(q, st) {
     const g = G(), T = TD(st.day || 1), extra = [];
@@ -648,13 +826,22 @@
     void text; return false;
   }
   // shared code asks: does this player register as the Demon (the Recluse sometimes does)
-  function looksDemon(q) { return !!(owns() && q && q.role.id === "recluse" && reg(q).demon); }
+  function looksDemon(q) {
+    if (!owns() || !q) return false;
+    const g = G(); if (g && Object.entries(g.lleech).some(([ls, h]) => h === q.seat && live(g, bySeat(ls)))) return true;   // jinx: the Slayer slays the Lleech's host → the host dies
+    return q.role.id === "recluse" && reg(q).demon;
+  }
 
   // ---- the evening: accusations and votes ----
   async function evening(a, st) {
     const nom = st.nom, g = G();
+    if (g.boom && g.boom.day === (st.day || 1)) return boomEnd(st);
     if (nom && nom.open) {
-      if (!a.noms[nom.id]) { a.noms[nom.id] = 1; save(); if (await virgin(a, st, nom)) return; if (await witched(st, nom)) return; }
+      if (!a.noms[nom.id]) {
+        a.noms[nom.id] = 1; save(); track(g, "nomBy", st.day || 1, nom.by);
+        const gob = bySeat(nom.on); if (gob && gob.role.id === "goblin" && alive(gob)) await askDay(g, "goblin", gob, st.day || 1, { n: 1, self: true, text: tr("הואשמת. להצהיר בפומבי ”אני הגובלין”? (בחר את עצמך כדי להצהיר) — אם תוצא להורג היום, הרעים מנצחים.", "You were nominated. Publicly claim “I am the Goblin”? (Choose yourself to claim) — if you are executed today, evil wins.") });
+        if (await virgin(a, st, nom)) return; if (await witched(st, nom)) return;
+      }
       if (nom.stage !== "vote") return;   // speeches: bootkeh-live.js opens the vote when their timer ends
       if (!nom.voteUntil) { await C().setState(X().ST.gid, { "nom.voteUntil": now() + times().vote * 1000 }); return; }
       const t = X().tally(), voters = (st.seats || []).filter(s => s.alive || s.ghost).length;
@@ -664,6 +851,7 @@
         for (const [bs, b] of Object.entries(g.butler || {})) { const bp = bySeat(bs);
           if (bp && t.yes.includes(+bs) && b.day === (st.day || 1) && !t.yes.includes(b.master) && !sick(g, bp, TD(st.day || 1)) && fix[bs] !== "no") { fix[bs] = "no"; changed = true; note(tr(`המשרת (${N(bp)}) הצביע בלי האדון שלו — הקול לא נספר.`, `The Butler (${N(bp)}) voted without their master — the vote doesn't count.`)); } }
         if (changed) { await C().setState(X().ST.gid, { "nom.manual": fix }); return; }
+        t.yes.forEach(s => track(g, "voted", st.day || 1, +s));
         await LV().closeNom();
       }
       return;
@@ -705,7 +893,9 @@
   }
   // End of the day: the Mayor (3 alive, no execution) and the Vortox (no execution) can end the game; else execute
   async function endTheDay(st) {
-    const b = (st.today || {}).block, exec = !!(b && b.seat), g = G(), pois = sickSeats(g, TD(st.day || 1));
+    const day = st.day || 1, T = TD(day), b = (st.today || {}).block, exec = !!(b && b.seat), g = G(), pois = sickSeats(g, T);
+    const healthy = id => P().find(p => abil(p) === id && alive(p) && !pois.includes(p.seat)), mmDay = !!(g.mm && g.mm.day === day);
+    if (!exec && mmDay) { X().ST.win = { team: "good", final: true, why: tr("ביום הנוסף של המוח המתכנן אף אחד לא הוצא להורג.", "Nobody was executed on the Mastermind's extra day.") }; return; }
     if (!exec) {
       const left = (st.seats || []).filter(s => s.alive).length + Object.values(g.zomb).filter(v => v === "fake").length;
       const mayor = P().find(p => abil(p) === "mayor" && alive(p) && !pois.includes(p.seat));
@@ -718,14 +908,31 @@
     note(tr(`בסוף היום: ${b.name} מוצא להורג (${b.votes} קולות).`, `End of day: ${b.name} is executed (${b.votes} votes).`));
     // can't die: the Fool's first time, the Sailor, the Tea Lady's neighbour, the Lleech while its host lives
     const was = !!(q && live(g, q));   // executing a dead player changes nothing
-    if (q && was && dayProtected(q, st)) { const dp = X().ST.daProtect = X().ST.daProtect || []; if (!dp.includes(q.seat)) dp.push(q.seat); }
+    if (q && was && (dayProtected(q, st) || execSaved(q, pois))) { const dp = X().ST.daProtect = X().ST.daProtect || []; if (!dp.includes(q.seat)) dp.push(q.seat); }
     const saved = (X().ST.daProtect || []).includes(b.seat);
     if (q && !saved && was) { if (q.role.id === "zombuul" && !g.zomb[q.seat]) { g.zomb[q.seat] = "fake"; note(tr(`הזומבול (${N(q)}) "מת" בפעם הראשונה — נראה מת, אבל עדיין חי.`, `The Zombuul (${N(q)}) "dies" for the first time — looks dead, but lives on.`)); } else if (q.role.id === "zombuul" && g.zomb[q.seat] === "fake") g.zomb[q.seat] = "dead"; }
     // does this execution end the game? Then say only who was executed and end it — no "night" message first
     const seats = (st.seats || []).map(s => Object.assign({}, s));
+    const mmOn = healthy("mastermind");
     if (!saved) { const s = seats.find(x => x.seat === b.seat); if (s) s.alive = false;
-      for (const [ls, host] of Object.entries(g.lleech)) if (host === b.seat) { const l = seats.find(x => x.seat === +ls); if (l) l.alive = false; } }
-    const w = trueWin(seats, saved || !was ? null : b.seat);
+      for (const [ls, host] of Object.entries(g.lleech)) if (host === b.seat) {
+        if (mmOn) { g.st.push({ seat: +ls, from: T, until: FOREVER }); note(tr("המארח של הלי'ץ' הוצא להורג והמוח המתכנן חי — הלי'ץ' חי אבל מאבד את היכולת.", "The Lleech's host was executed while the Mastermind lives — the Lleech lives but loses its ability.")); }
+        else { const l = seats.find(x => x.seat === +ls); if (l) l.alive = false; } } }
+    const dies = !!(q && !saved && was);
+    let w = null;
+    if (q && was && mmDay) w = { team: q.alignment === "good" ? "evil" : "good", final: true, why: tr(`ביום הנוסף של המוח המתכנן הוצא להורג שחקן ${q.alignment === "good" ? "טוב" : "רע"} — הצוות שלו מפסיד.`, `On the Mastermind's extra day a ${q.alignment} player was executed — their team loses.`) };
+    else if (dies && q.role.id === "goblin" && g.gob && g.gob.seat === q.seat && g.gob.day === day && !pois.includes(q.seat)) w = { team: "evil", why: tr(`${N(q)} הצהיר שהוא הגובלין והוצא להורג.`, `${N(q)} claimed to be the Goblin and was executed.`) };
+    else if (dies && g.twin && q.seat === g.twin.g && live(g, bySeat(g.twin.e)) && !pois.includes(g.twin.e)) w = { team: "evil", why: tr(`התאום הטוב (${N(q)}) הוצא להורג.`, `The good twin (${N(q)}) was executed.`) };
+    if (!w) w = trueWin(seats, !dies || (q.role.id === "saint" && pois.includes(q.seat)) ? null : b.seat);   // a drunk / poisoned Saint loses nothing
+    // the Mastermind: the Demon died by execution — the game goes on for one more day
+    if (w && w.team === "good" && !w.final && dies && q.role.type === "demon" && mmOn && !g.mm) { g.mm = { day: day + 1 }; save(); w = null;
+      note(tr("השד הוצא להורג, אבל המוח המתכנן חי — המשחק ממשיך עוד יום אחד. מי שיוצא להורג מחר — הצוות שלו מפסיד.", "The Demon was executed, but the Mastermind lives — the game goes on for one more day. Whoever is executed tomorrow, their team loses.")); }
+    // the Minstrel: a Minion died by execution — everyone else is drunk until dusk tomorrow
+    const ms = dies && q.role.type === "minion" && healthy("minstrel");
+    if (ms) { P().filter(x => x !== ms).forEach(x => g.st.push({ seat: x.seat, from: T, until: TD(day + 1), by: ms.seat, role: "minstrel" })); save(); note(tr("משרת הוצא להורג והזמר חי — כל השאר שיכורים עד הערב של מחר.", "A Minion was executed and the Minstrel lives — everyone else is drunk until dusk tomorrow.")); }
+    // the Boomdandy: everyone but 3 dies, then the 3 point
+    if (dies && q.role.id === "boomdandy" && !pois.includes(q.seat) && !(w && w.team)) { await boom(st, seats, q); return; }
+    if (twinBlocks(w)) w = null;   // the night goes on; the shared check will be stopped again in onWin
     if (w && w.team) {
       X().mirrorLocal(seats); X().ST.executed = { seat: b.seat, day: st.day || 1 };
       await C().setState(X().ST.gid, { seats, nom: null, notice: X().notice(tr(`${b.name} הוצא/ה להורג.`, `${b.name} was executed.`)) });
@@ -735,14 +942,71 @@
     if (q && !saved && was) await dayDeath(q, st);
     if (w && !w.team) X().ST.win = w;   // the Scarlet Woman takes over
   }
+  // the executed player who can't die right now: the Psychopath wins the roll-off, the Pacifist saves a good player
+  function execSaved(q, pois) {
+    if (abil(q) === "psychopath" && !pois.includes(q.seat)) { const won = Math.random() < 0.5; note(tr(`הפסיכופת (${N(q)}) הוצא להורג ומשחק אבן-נייר-ומספריים עם מי שהאשים — ${won ? "ניצח ולא מת" : "הפסיד ומת"}.`, `The Psychopath (${N(q)}) was executed and plays a roll-off with the nominator — ${won ? "wins and doesn't die" : "loses and dies"}.`)); return won; }
+    const pf = P().find(p => abil(p) === "pacifist" && alive(p) && !pois.includes(p.seat));
+    if (pf && q.alignment === "good" && Math.random() < 0.5) { note(tr(`השוחר שלום חי — המחשב החליט ש־${N(q)} (טוב) לא מת מההוצאה להורג.`, `The Pacifist lives — the computer decided ${N(q)} (good) doesn't die from the execution.`)); return true; }
+    return false;
+  }
+  // the Boomdandy was executed: all but 3 players die; the 3 have a minute to point — whoever gets the most dies
+  async function boom(st, seats, q) {
+    const g = G(), day = st.day || 1, gid = X().ST.gid, others = seats.filter(s => s.alive && s.seat !== q.seat).sort(() => Math.random() - 0.5), keep = others.slice(0, 3).map(s => s.seat), died = others.slice(3).map(s => s.seat);
+    died.forEach(s0 => { const s = seats.find(x => x.seat === s0); if (s) s.alive = false; });
+    X().mirrorLocal(seats); X().ST.executed = { seat: q.seat, day };
+    g.boom = { day, ids: {}, until: now() + 60000 }; (g.dayDeaths = g.dayDeaths || []).push(q.seat, ...died); save();
+    const names = keep.map(s => N(bySeat(s))).join(", ");
+    note(tr(`${N(q)} היה הבומדנדי! כולם מתים חוץ מ־${names}.`, `${N(q)} was the Boomdandy! Everyone dies except ${names}.`));
+    await C().setState(gid, { seats, nom: null, notice: X().notice(tr(`💥 ${N(q)} היה הבומדנדי! כולם מתים חוץ מ־${names}. לשלושה יש דקה: מצביעים בטלפון על שחקן — מי שמקבל הכי הרבה מת.`, `💥 ${N(q)} was the Boomdandy! Everyone dies except ${names}. The three have one minute: point at a player on your phone — whoever gets the most dies.`)) });
+    for (const s of keep) { if (!X().key(s)) continue; const id = "w" + now() + "_boom" + s; g.boom.ids[s] = id;
+      await C().wake(gid, X().key(s), { id, n: 1, r: 0, kinds: null, self: false, dead: false, once: false, night: day, text: tr("בומדנדי: הצבע על שחקן. מי שהכי הרבה מצביעים עליו — מת.", "Boomdandy: point at a player. Whoever most of you point at dies.") }).catch(() => {}); }
+    save();
+  }
+  // the Boomdandy's minute is over: the player most pointed at dies (a tie: nobody); then the night, or the end
+  async function boomEnd(st) {
+    const g = G(), b = g.boom, gid = X().ST.gid, day = st.day || 1;
+    if (Object.keys(b.ids).some(s => !actOf(s, b.ids[s])) && now() < b.until) return;
+    g.boom = null; save();
+    const cnt = {}; for (const [s, id] of Object.entries(b.ids)) { const c = actOf(s, id), t = c && (c.targets || [])[0]; if (t != null) cnt[t] = (cnt[t] || 0) + 1; }
+    await Promise.all(Object.keys(b.ids).map(s => C().wake(gid, X().key(+s), null).catch(() => {})));
+    const top = Math.max(0, ...Object.values(cnt)), who = Object.keys(cnt).filter(s => cnt[s] === top), seats = (st.seats || []).map(s => Object.assign({}, s));
+    let text = tr("אין רוב — אף אחד לא מת.", "No majority — nobody dies."), v = null;
+    if (top && who.length === 1) { v = bySeat(+who[0]); const s = seats.find(x => x.seat === v.seat); if (s && s.alive && !dayProtected(v, st)) { s.alive = false; text = tr(`רוב הצביעו על ${N(v)} — מת.`, `Most pointed at ${N(v)} — they die.`); } else { text = tr(`רוב הצביעו על ${N(v)} — אבל לא מת.`, `Most pointed at ${N(v)} — but they don't die.`); v = null; } }
+    note(text); X().mirrorLocal(seats);
+    const w = trueWin(seats);
+    if (w && w.team && !twinBlocks(w)) { await C().setState(gid, { seats, notice: X().notice(text) }); X().ST.win = w; return; }
+    await LV().setPhase("night", { seats, notice: X().notice(text + " " + tr(`לילה ${day + 1}.`, `Night ${day + 1}.`)) });
+    for (const s of (g.dayDeaths || []).splice(0)) { const q = bySeat(s); if (q) await dayDeath(q, st); }
+    if (v) await dayDeath(v, st);
+    if (w && !w.team) X().ST.win = w;
+  }
+  // good can't win while both twins live (the Evil Twin)
+  function twinBlocks(w) {
+    const g = G(), st = X().ST.game || {}; if (!w || w.team !== "good" || w.final || !g.twin) return false;
+    const e = bySeat(g.twin.e), gd = bySeat(g.twin.g); return !!(e && gd && live(g, e) && live(g, gd) && !sick(g, e, TD(st.day || 1)));
+  }
   // A team won — or the Demon died and the Scarlet Woman takes over (in secret, the game goes on)
   async function onWin(a) {
-    let w = X().ST.win;
+    let w = X().ST.win; const g = G(), st = X().ST.game || {};
     // a Zombuul that only looks dead is still alive: the game goes on
-    if (w && w.team && Object.values(G().zomb).includes("fake") && !/saint|הקדוש/i.test(w.why || "")) { w = trueWin((X().ST.game || {}).seats || []); X().ST.win = w; if (!w) return; }
-    if (w.team) { note(w.why); await LV().declareWin(w.team); return; }
+    if (w && w.team && Object.values(g.zomb).includes("fake") && !/saint|הקדוש/i.test(w.why || "")) { w = trueWin(st.seats || []); X().ST.win = w; if (!w) return; }
+    // a Saint who was drunk or poisoned when executed: evil doesn't win
+    const ex = X().ST.executed, sp = ex && bySeat(ex.seat);
+    if (w && w.team === "evil" && /saint|הקדוש/i.test(w.why || "") && sp && sp.role.id === "saint" && sick(g, sp, TD(ex.day))) { note(tr("הקדוש הוצא להורג, אבל היה שיכור/מורעל — הרעים לא מנצחים.", "The Saint was executed while drunk/poisoned — evil doesn't win.")); w = trueWin(st.seats || []); X().ST.win = w; if (!w) return; }
+    // the Mastermind's extra day: the Demon is dead, but the game goes on until that day ends
+    if (w && w.team === "good" && !w.final && g.mm && (st.day || 1) <= g.mm.day) { X().ST.win = null; return; }
+    // the Evil Twin: good can't win while both twins live
+    if (w && twinBlocks(w)) { X().ST.win = null; {
+        if (!g.twin.said) { g.twin.said = 1; save(); note(tr("השד מת, אבל שני התאומים חיים — הטובים לא מנצחים עדיין.", "The Demon is dead, but both twins are alive — good doesn't win yet.")); await C().setState(X().ST.gid, { notice: X().notice(tr("השד מת — אבל הטובים לא ינצחו כל עוד שני התאומים חיים. המשחק ממשיך.", "The Demon is dead — but good can't win while both twins live. The game goes on.")) }); }
+        return; } }
+    if (w.team) {
+      // the Heretic: whoever wins, loses (even if the Heretic is dead)
+      const her = P().find(p => p.role.id === "heretic" && !sick(g, p, TD(st.day || 1)));
+      if (her) { w = Object.assign({}, w, { team: w.team === "good" ? "evil" : "good", why: (w.why || "") + tr(" אבל הכופר במשחק — מי שניצח מפסיד.", " But the Heretic is in play — whoever wins, loses.") }); X().ST.win = w; }
+      note(w.why); await LV().declareWin(w.team); return;
+    }
     X().ST.win = null;
-    const g = G(), sw = P().find(p => p.role.id === "scarlet_woman" && alive(p)), demon = P().find(p => p.role.type === "demon" && !alive(p));
+    const sw = P().find(p => p.role.id === "scarlet_woman" && alive(p)), demon = P().find(p => p.role.type === "demon" && !alive(p));
     if (sw && demon && !sick(g, sw, TD((X().ST.game || {}).day || 1))) {
       await X().applyEffect({ kind: "role", seat: sw.seat, role: demon.role.id });
       await tell(sw.seat, tr(`😈 השד מת — עכשיו את/ה ${rname(demon.role)}, השד.`, `😈 The Demon died — you are now the ${rname(demon.role)}, the Demon.`));
@@ -841,13 +1105,15 @@
           <label>${tr("הצבעה (שניות)", "Voting (seconds)")}<input type="number" min="5" max="600" value="${t.vote}" onchange="window.BKAuto.setTime('vote', this.value)"></label>
           <label>${tr("בחירה בלילה (שניות)", "Choosing at night (seconds)")}<input type="number" min="10" max="900" value="${t.choose}" onchange="window.BKAuto.setTime('choose', this.value)"></label>
           <label>${tr("קריאת המידע (שניות)", "Reading the info (seconds)")}<input type="number" min="5" max="600" value="${t.read}" onchange="window.BKAuto.setTime('read', this.value)"></label></div></details>
-      <button type="button" class="bk-btn bk-wide bka-stop" onclick="window.BKAuto.stop()">${tr("עצור את המחשב — אני אהיה מספר הסיפורים", "Stop the computer — I'll be the storyteller")}</button>`}
+      ${window.BKSim && window.BKSim.on() ? "" : `<button type="button" class="bk-btn bk-wide bka-stop" onclick="window.BKAuto.stop()">${tr("עצור את המחשב — אני אהיה מספר הסיפורים", "Stop the computer — I'll be the storyteller")}</button>`}`}
+      ${window.BKSim && window.BKSim.on() ? window.BKSim.panel() : ""}
     </div>`;
   }
   // redraw the live panel (bootkeh-live.js draws html() while the computer runs the game)
   function draw() { if (LV()) LV().render(); }
   // after the end: delete the players' pages and turn the computer off
   async function finish() {
+    if (window.BKSim && window.BKSim.on()) return window.BKSim.end();   // a simulation: nothing real to delete
     const g = B().liveGame(); if (!g) return;
     if (!confirm(tr("למחוק את הדפים של השחקנים? הקישורים יפסיקו לעבוד.", "Delete the players' pages? The links will stop working."))) return;
     try { await C().endGame(g.gameId); } catch (e) { console.warn(e); }
@@ -910,5 +1176,7 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 30)); else setTimeout(boot, 30);
 
-  window.BKAuto = { start, stop, pause, skip, startNow: () => { const a = S(); if (a) { a.lobbyAt = 1; save(); } }, owns, html, draw, setTime, finish, tick, dayKill, looksDemon, _S: S };
+  window.BKAuto = { start, stop, pause, skip, startNow: () => { const a = S(); if (a) { a.lobbyAt = 1; save(); } }, owns, html, draw, setTime, finish, tick, dayKill, looksDemon, _S: S,
+    // for the simulation's board: who is drunk / poisoned right now (the engine's own view)
+    peek: () => { const g = G(), st = X() && X().ST.game; if (!g || !st) return { sick: [] }; const T = st.phase === "night" ? TN(st.day) : TD(st.day); return { sick: sickSeats(g, T), T, mm: g.mm || null, twin: g.twin || null }; } };
 })();
