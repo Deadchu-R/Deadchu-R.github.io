@@ -102,7 +102,7 @@
   function autoToks(p) {
     const out = [];
     if (p.isDrunk) out.push({ id: "drunk", role: "drunk", auto: true });
-    if (st().rules && st().rules.redHerring === p.seat) out.push({ id: "herring", role: "fortune_teller", auto: true });
+    if (st().rules && st().rules.redHerring === p.seat && players().some(q => q.role === "fortune_teller" || q.thinks === "fortune_teller")) out.push({ id: "herring", role: "fortune_teller", auto: true });
     try { if (ST() && ST().poisonedByPicks && ST().poisonedByPicks().includes(p.seat)) out.push({ id: "poisoned", auto: true }); } catch (e) {}
     return out;
   }
@@ -466,7 +466,7 @@
     if (S) { S.done = S.done || {}; S.done[n] = S.done[n] || {}; S.done[n][pad.name] = true; }
   }
   /** Closes the big screen and goes back to the editor. */
-  function closeShow() { closeOv("bkgShow"); if (ST()) ST().changed(); paintPad(); }
+  function closeShow() { closeOv("bkgShow"); pad = null; closeOv("bkgPad"); if (ST()) ST().changed(); }
 
   // ---------- drawing into the storyteller panel ----------
   /** Called by BKST after it draws the night panel: adds the night order, the vote tracker and the row tools. */
