@@ -43,7 +43,8 @@
   // =============================================================================================
   const W = { gid: null, last: "", lastAt: 0, busy: false };
   const isStPage = () => !/[?&]g=/.test(location.search);
-  const live = () => B() && B().liveGame && B().liveGame();
+  // the storyteller's live game in the cloud (not a simulation, whose game exists only on this device)
+  const live = () => { const g = B() && B().liveGame && B().liveGame(); return g && g.gameId && !/^sim/.test(g.gameId) && !(C() && C().sim) ? g : null; };
   const sHe = () => (B() && B()._state ? B()._state.lang : "he") !== "en";
   const tr = (h, e) => sHe() ? h : e;
   // the game's spectator key (made the first time it's needed, kept on this device)
@@ -177,6 +178,7 @@
     V.gid = gid; V.key = (location.hash.match(/[#&]v=([\w-]{20,})/) || [])[1] || "";
     V.show = !!V.key && ls.get("bk_watch_show_" + gid) === "1";
     document.body.classList.add("bkp-mode", "bkw-mode");
+    if (window.__bkArrows) window.__bkArrows();   // hide the storyteller's side arrows
     let root = document.getElementById("bkPlayerApp");
     if (!root) { root = document.createElement("div"); root.id = "bkPlayerApp"; document.body.appendChild(root); }
     root.className = "bkp bkw"; root.innerHTML = `<div class="bkp-load">…</div>`;
@@ -324,6 +326,7 @@
     if (document.getElementById("bkWatchCss")) return;
     const css = `
 #bkPlayerApp.bkw { max-width: 1120px; }
+body.bkw-mode .bk-side-arrow { display: none !important; }
 .bkw-grid { display: grid; gap: 0 18px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .bkw-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
 .bkw-col { min-width: 0; display: grid; gap: 0; }
