@@ -820,11 +820,14 @@
   // run a change to the panel while the part the user is reading stays put on the screen (no jumps when text above grows)
   function keepScroll(box, fn) {
     if (!box || typeof window === "undefined") return fn();
-    const cand = el => [...el.querySelectorAll("h4, .bks-tbl, [data-k]")], keyOf = e => e.dataset.k ? "k:" + e.dataset.k : e.classList.contains("bks-tbl") ? "tbl" : "h:" + e.textContent.trim();
-    const vis = cand(box).map(e => [e, e.getBoundingClientRect().top]).filter(([, t]) => t > -40 && t < window.innerHeight);
-    const pick = vis.length ? vis[0] : null, key = pick && keyOf(pick[0]), top = pick && pick[1];
+    // anchors: the sim's table (kept across redraws) first, then headings and log lines; never the bubbles, which come and go
+    const H = window.innerHeight, cand = el => [...el.querySelectorAll(".bks-tbl, h4, .bks-log li[data-k]")];
+    const keyOf = e => e.classList.contains("bks-tbl") ? "tbl" : e.dataset.k ? "k:" + e.dataset.k : "h:" + e.textContent.trim();
+    const inView = e => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < H; };
+    const list = cand(box), tb = list.find(e => e.classList.contains("bks-tbl") && inView(e)), pick = tb || list.find(inView);
+    if (!pick) return fn();
+    const key = keyOf(pick), top = pick.getBoundingClientRect().top;
     fn();
-    if (!pick) return;
     const now = cand(box).find(e => keyOf(e) === key); if (!now) return;
     const d = now.getBoundingClientRect().top - top; if (Math.abs(d) > 1) window.scrollBy(0, d);
   }

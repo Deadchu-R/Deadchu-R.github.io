@@ -753,7 +753,7 @@
       .bks-bub .dots { display: inline-flex; gap: 3px; vertical-align: middle; } .bks-bub .dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .35; animation: bksDot 1.1s infinite; }
       .bks-bub .dots i:nth-child(2) { animation-delay: .18s; } .bks-bub .dots i:nth-child(3) { animation-delay: .36s; } @keyframes bksDot { 40% { opacity: 1; transform: translateY(-2px); } }
       .bks-log li.new { animation: bksIn .4s ease-out; } @keyframes bksIn { from { opacity: 0; background: rgba(227,194,122,.25); } }
-      .bks-tbl, .bks-log { overflow-anchor: none; }
+      #bkLivePanel, .bks-tbl, .bks-log { overflow-anchor: none; }
       .bks-bub b { margin-inline-end: 4px; } .bks-bub.priv { background: rgba(225,215,245,.96); font-style: italic; }
       .bks-fol { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 2px 0 6px; } .bks-fol select { flex: 1 1 auto; max-width: 100%; }
       .bks-rooms { display: flex; flex-wrap: wrap; gap: 6px; } .bks-rooms > small { opacity: .7; }
