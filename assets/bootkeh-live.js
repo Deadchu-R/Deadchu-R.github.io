@@ -402,7 +402,9 @@
   async function declareWin(team) {
     const why = (ST.win && ST.win.why) || "";
     const reveal = players().map(p => ({ seat: p.seat, name: p.name, role: p.role.id, icon: p.role.icon, he: p.role.name_he, en: p.role.name_en, align: p.alignment }));
-    await C().setState(ST.gid, { phase: "end", winner: team, reveal, notice: notice((team === "good" ? tr("🏆 הטובים ניצחו! ", "🏆 Good wins! ") : tr("😈 הרעים ניצחו! ", "😈 Evil wins! ")) + why) });
+    // an accusation still open when the game ends (a death by day, the Klutz…) is closed with it
+    const nomOpen = ST.game && ST.game.nom && ST.game.nom.open;
+    await C().setState(ST.gid, Object.assign({ phase: "end", winner: team, reveal, notice: notice((team === "good" ? tr("🏆 הטובים ניצחו! ", "🏆 Good wins! ") : tr("😈 הרעים ניצחו! ", "😈 Evil wins! ")) + why) }, nomOpen ? { nom: Object.assign({}, ST.game.nom, { open: false }) } : {}));
     ST.win = null;
   }
 
@@ -1210,7 +1212,7 @@
     }
     document.title = `${String(d.name || "").split(" / ")[0]} · ${s && s.title ? s.title : "Bootkeh"}`;   // the player's name in the tab
     const mine = s && (s.seats || []).find(x => x.seat === d.seat), alive = !mine || mine.alive, canVote = alive || (mine && mine.ghost);
-    const nom = s && s.nom, myVote = d.vote && nom && d.vote.nom === nom.id ? d.vote.v : null, amAccused = nom && nom.open && nom.on === d.seat;
+    const nom = s && s.phase !== "end" ? s.nom : null, myVote = d.vote && nom && d.vote.nom === nom.id ? d.vote.v : null, amAccused = nom && nom.open && nom.on === d.seat;   // the game is over: no accusation box any more
     const name = isHe ? (d.name_he || d.name_en) : (d.name_en || d.name_he), ability = isHe ? (d.ability_he || d.ability_en) : (d.ability_en || d.ability_he);
     const exp = d.expiresAt && d.expiresAt.toMillis ? new Date(d.expiresAt.toMillis()).toLocaleTimeString(isHe ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
     const log = (d.log || []).slice().reverse();
