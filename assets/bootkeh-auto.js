@@ -694,6 +694,10 @@
       return tr(`השד הרג אותך. אחד מהשניים האלה הוא השד: ${two.join(" או ")}.`, `The Demon killed you. One of these two is the Demon: ${two.join(" or ")}.`);
     }
     if (id === "chambermaid" && tg.length === 2) { const k = tg.filter(q => wokeTonight(q, n, first)).length, v = bad ? lie(k, [0, 1, 2]) : k; return tr(`מתוך השניים שבחרת, ${v} התעוררו הלילה בגלל היכולת שלהם.`, `Of the two you chose, ${v} woke tonight because of their ability.`); }
+    // the Dreamer: the chosen player's character (as it registers) and one from the other side, in random order; drunk/poisoned: two wrong ones
+    if (id === "dreamer" && tg[0]) { const q = tg[0], rr = reg(q, memo).role, goodT = x => ["townsfolk", "outsider"].includes(x.type), pk = f => rnd(pool().filter(x => f(x) && x.id !== rr.id));
+      const two = (bad ? [pk(goodT), pk(x => !goodT(x))] : [rr, pk(x => goodT(x) !== goodT(rr))]).filter(Boolean).sort(() => Math.random() - 0.5).map(nm);
+      return tr(`${N(q)} הוא ${two.join(" או ")}.`, `${N(q)} is the ${two.join(" or the ")}.`); }
     if (id === "mathematician") { const k = abnormal(n, first, p), v = bad ? lie(k, [0, 1, 2, k + 1, k + 2]) : k; return tr(`מספר השחקנים שהיכולת שלהם עבדה לא כרגיל מאז הבוקר בגלל יכולת של מישהו אחר: ${v}.`, `Players whose ability worked abnormally since dawn because of another character's ability: ${v}.`); }
     if (id === "flowergirl" && !first) { const vt = g.voted && g.voted.day === n.day - 1 ? g.voted.seats : [], hit = vt.some(s => { const q = bySeat(s); return q && reg(q, memo).demon; }), v = bad ? !hit : hit;
       return v ? tr("כן — השד הצביע היום.", "Yes — the Demon voted today.") : tr("לא — השד לא הצביע היום.", "No — the Demon did not vote today."); }

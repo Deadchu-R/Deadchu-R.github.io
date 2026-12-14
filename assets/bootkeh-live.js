@@ -615,7 +615,7 @@
     const A0 = R.action(p, first, he() ? "he" : "en");
     if (!first && (A0.n || A0.r) && !tg.length && ["fortune_teller", "seamstress", "ravenkeeper", "dreamer", "chambermaid"].includes(id0)) return "";   // waits for their choice
     // night 1: the dealt info, except for those who chose tonight (Fortune Teller, Seamstress…) — answered from their picks
-    if (first && !(tg.length && ["fortune_teller", "seamstress"].includes(id0))) return p.firstNightInfo || "";
+    if (first && !(tg.length && ["fortune_teller", "seamstress", "dreamer"].includes(id0))) return p.firstNightInfo || "";
     const evil = q => q.alignment === "evil", demon = q => q.role && q.role.type === "demon", rh = (B()._state.rules || {}).redHerring;
     const id = (p.thinks && B().getRole(p.thinks) ? p.thinks : p.role.id);
     let truth = null;
@@ -623,6 +623,10 @@
     if (id === "seamstress" && tg.length === 2) truth = evil(tg[0]) === evil(tg[1]) ? 0 : 1;
     if (id === "ravenkeeper" && tg.length) { const q = tg[0], r = bad ? ((rulesCtx().pool || []).filter(x => x.id !== q.role.id)[0] || q.role) : q.role;
       return tr(`${String(q.name).split(" / ")[0]} הוא ${r.name_he}.`, `${String(q.name).split(" / ")[0]} is the ${r.name_en}.`); }
+    // the Dreamer: the chosen player's character and one from the other side (drunk / poisoned: two wrong ones)
+    if (id === "dreamer" && tg.length) { const q = tg[0], r = q.role, goodT = x => ["townsfolk", "outsider"].includes(x.type), pk = f => { const a = (rulesCtx().pool || []).filter(x => f(x) && x.id !== r.id); return a[Math.floor(Math.random() * a.length)]; };
+      const two = (bad ? [pk(goodT), pk(x => !goodT(x))] : [r, pk(x => goodT(x) !== goodT(r))]).filter(Boolean).sort(() => Math.random() - 0.5), nmq = String(q.name).split(" / ")[0];
+      return tr(`${nmq} הוא ${two.map(x => x.name_he).join(" או ")}.`, `${nmq} is the ${two.map(x => x.name_en).join(" or the ")}.`); }
     const list = R.laterNight(p, rulesCtx());
     if (id === "undertaker" && !rulesCtx().executedToday) return tr("היום אף אחד לא הוצא להורג.", "Nobody was executed today.");
     if (!list.length) return "";
