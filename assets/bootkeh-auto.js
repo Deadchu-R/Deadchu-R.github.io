@@ -432,7 +432,9 @@
       // a Snake Charmer swapped with this Demon earlier tonight: the new Demon makes tonight's kill (the old Demon's choice, as the storyteller's default)
       const sw = p.role.type === "demon" && E.effects.find(e => e.kind === "role" && e.seat === p.seat && e.role === "snake_charmer"), nd = sw && E.effects.find(e => e.kind === "role" && e.seat !== p.seat && e.role === p.role.id);
       if (sw && nd) { const v = t[0] != null && t[0] !== nd.seat ? bySeat(t[0]) : null;
-        if (v && live(E.g, v)) { die(E, v.seat, "demon"); msg(nd.seat, `🌙 ההריגה של הלילה (כשד החדש): ${N(v)}.`, `🌙 Tonight's kill (as the new Demon): ${N(v)}.`); say(`אחרי ההחלפה, השד החדש ${N(bySeat(nd.seat))} מבצע את ההריגה של הלילה: ${N(v)}.`, `After the swap, the new Demon ${N(bySeat(nd.seat))} makes tonight's kill: ${N(v)}.`); }
+        if (v && live(E.g, v) && p.role.id === "pukka") { const old = E.g.pukka; E.g.pukka = v.seat; msg(nd.seat, `🌙 הבחירה של הלילה (כשד החדש): ${N(v)} מורעל/ת.`, `🌙 Tonight's choice (as the new Demon): ${N(v)} is poisoned.`); say(`אחרי ההחלפה, השד החדש ${N(bySeat(nd.seat))} מרעיל את ${N(v)}.`, `After the swap, the new Demon ${N(bySeat(nd.seat))} poisons ${N(v)}.`);   // the Pukka poisons, it doesn't kill
+          if (old != null) { const q = bySeat(old); if (q && live(E.g, q)) die(E, old, "demon", tr("הרעל של הפוקה", "the Pukka's poison")); } }
+        else if (v && live(E.g, v) && !first) { die(E, v.seat, "demon"); msg(nd.seat, `🌙 ההריגה של הלילה (כשד החדש): ${N(v)}.`, `🌙 Tonight's kill (as the new Demon): ${N(v)}.`); say(`אחרי ההחלפה, השד החדש ${N(bySeat(nd.seat))} מבצע את ההריגה של הלילה: ${N(v)}.`, `After the swap, the new Demon ${N(bySeat(nd.seat))} makes tonight's kill: ${N(v)}.`); }   // no Demon kill on the first night
         continue; }
       if (p.role.type === "demon" && E.exo.includes(p.seat)) continue;
       // the Alchemist-Spy / -Widow guessed right: the Demon must choose that player tonight
@@ -744,9 +746,10 @@
         if (text == null) text = before[i] === false ? "" : LV().autoText(p) || "";   // the Vigormortis' Minions / a "dead" Zombuul: no "you are dead" message
         const chose = n.ids[p.seat] ? actOf(p.seat, n.ids[p.seat]) : raven ? actOf(p.seat, n.raven.id) : true;
         const forced = (n.forced || {})[p.seat];   // the computer picked for them: say whom, not only "no info"
-        if (first && (n.early || {})[p.seat] && text === p.firstNightInfo) { if (chose || !(forced && forced.length)) return; text = ""; }   // got it at the start of the night (still told whom the computer picked)   // got it at the start of the night
-        // night 1: a good player poisoned tonight gets one of the prepared false versions
-        if (first && text && text === p.firstNightInfo && !p.isDrunk && isBad(p) && ["townsfolk", "outsider"].includes(R().shown(p).type) && (p.fnAlt || []).length) text = p.fnAlt[Math.floor(Math.random() * p.fnAlt.length)];
+        if (first && (n.early || {})[p.seat] && text === p.firstNightInfo) { if (chose || !(forced && forced.length)) return; text = ""; }   // got it at the start of the night (still told whom the computer picked)
+        if (first && n.told[p.seat] && text === p.firstNightInfo && !(n.early || {})[p.seat]) return;   // told something tonight (a Snake Charmer who became the Demon): no generic first-night line on top of it
+        // night 1: a good player poisoned or made drunk tonight (the Philosopher) gets one of the prepared false versions (the Drunk already got its own)
+        if (first && text && text === p.firstNightInfo && !fakeAbility(p) && isBad(p) && ["townsfolk", "outsider"].includes(R().shown(p).type) && (p.fnAlt || []).length) text = p.fnAlt[Math.floor(Math.random() * p.fnAlt.length)];
         if (!text && !chose && !n.told[p.seat]) text = forced && forced.length ? tr(`לא בחרת בזמן, אז המחשב בחר בשבילך באקראי: ${forced.map(s => N(bySeat(s))).join(", ")}.`, `You didn't choose in time, so the computer picked at random for you: ${forced.map(s => N(bySeat(s))).join(", ")}.`) : tr("לא בחרת בזמן, אז הלילה אין לך מידע.", "You didn't choose in time, so you get no info tonight.");
         else if (text && !chose && forced && forced.length && !n.told[p.seat]) text += "\n" + tr(`לא בחרת בזמן, אז המחשב בחר בשבילך באקראי: ${forced.map(s => N(bySeat(s))).join(", ")}.`, `You didn't choose in time, so the computer picked at random for you: ${forced.map(s => N(bySeat(s))).join(", ")}.`);
         if (text) items.push({ seat: p.seat, key: X().key(p.seat), text, label: label() });
@@ -902,7 +905,7 @@
     const g = G(), st = X().ST.game || {}, seats = (st.seats || []).map(s => Object.assign({}, s)), s = seats.find(x => x.seat === q.seat); if (s) s.alive = false;
     X().mirrorLocal(seats); (g.dayDeaths = g.dayDeaths || []).push(q.seat); save();
     await C().setState(X().ST.gid, { seats, notice: X().notice(text) });
-    X().ST.win = trueWin(seats);
+    X().ST.lastKill = { text, at: now() }; X().ST.win = trueWin(seats);   // a day death that ends the game is named in the end notice
   }
   // end of day: a player who broke their "madness" (by their own declaration) may be executed if nobody else was — the computer decides
   async function madness(st, day, pois) {
@@ -1039,7 +1042,7 @@
     const text = tr(`⚡ ${N(by)} האשים את ${N(v)} — ו־${N(by)} הוא זה שמוצא/ת להורג מיד!${saved ? " אבל לא מת/ה." : ""}`, `⚡ ${N(by)} nominated ${N(v)} — and ${N(by)} is the one executed at once!${saved ? " But does not die." : ""}`);
     if (!saved && by.role.id === "zombuul" && !g.zomb[by.seat]) { g.zomb[by.seat] = "fake"; save(); }
     const w = trueWin(seats, saved ? null : by.seat);
-    if (w && w.team) { await C().setState(X().ST.gid, { seats, notice: X().notice(text) }); X().ST.win = w; return true; }   // the game ends: no "night" message first
+    if (w && w.team) { await C().setState(X().ST.gid, { seats, notice: X().notice(text) }); X().ST.lastKill = { text, at: now() }; X().ST.win = w; return true; }   // the game ends: no "night" message first; the end notice names the Virgin's victim
     await LV().setPhase("night", { seats, notice: X().notice(text + " " + tr(`היום נגמר. לילה ${(st.day || 1) + 1}.`, `The day is over. Night ${(st.day || 1) + 1}.`)) });
     if (!saved) await dayDeath(by, st);
     if (!X().ST.win) X().ST.win = w;
@@ -1135,7 +1138,7 @@
     if (top && who.length === 1) { v = bySeat(+who[0]); const s = seats.find(x => x.seat === v.seat); if (s && s.alive && !dayProtected(v, st)) { s.alive = false; text = tr(`רוב הצביעו על ${N(v)} — מת.`, `Most pointed at ${N(v)} — they die.`); } else { text = tr(`רוב הצביעו על ${N(v)} — אבל לא מת.`, `Most pointed at ${N(v)} — but they don't die.`); v = null; } }
     note(text); X().mirrorLocal(seats);
     const w = trueWin(seats);
-    if (w && w.team && !twinBlocks(w)) { await C().setState(gid, { seats, notice: X().notice(text) }); X().ST.win = w; return; }
+    if (w && w.team && !twinBlocks(w)) { await C().setState(gid, { seats, notice: X().notice(text) }); X().ST.lastKill = { text, at: now() }; X().ST.win = w; return; }   // the end notice says who the pointing killed
     await LV().setPhase("night", { seats, notice: X().notice(text + " " + tr(`לילה ${day + 1}.`, `Night ${day + 1}.`)) });
     for (const s of (g.dayDeaths || []).splice(0)) { const q = bySeat(s); if (q) await dayDeath(q, st); }
     if (v) await dayDeath(v, st);

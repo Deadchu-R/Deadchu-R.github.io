@@ -284,6 +284,7 @@
     const text = died.length ? tr(`בוקר, יום ${st.day}. הלילה ${died.length > 1 ? "מתו" : "מת/ה"}: ${names(died)}.`, `Morning, day ${st.day}. Died tonight: ${names(died)}.`)
                              : tr(`בוקר, יום ${st.day}. אף אחד לא מת הלילה.`, `Morning, day ${st.day}. Nobody died tonight.`);
     await setPhase("day", { seats, notice: notice(text) });
+    if (died.length) ST.lastKill = { text: tr(`הלילה ${died.length > 1 ? "מתו" : "מת/ה"}: ${names(died)}.`, `Died tonight: ${names(died)}.`), at: Date.now() };   // a night death that ends the game is named in the end notice
     checkWin(seats);
   }
 
@@ -772,8 +773,8 @@
       else await C().setState(ST.gid, { notice: notice(tr(`🪓 ${N(p)} (הפסיכופת) בחר בפומבי ב־${N(tp)}… כלום לא קרה.`, `🪓 ${N(p)} (Psychopath) publicly chose ${N(tp)}… nothing happens.`)) });   // the choice is public even when it fails
     }
     if (id === "klutz" && tp) {
-      if (!bad && tp.alignment === "evil") { ST.win = { team: "evil", why: tr(`${N(p)} (המגושם) בחר ב־${N(tp)}, שהוא רע.`, `${N(p)} (Klutz) chose ${N(tp)}, who is evil.`) }; render(); if (!(window.BKAuto && window.BKAuto.owns())) await declareWin(hereticFlip("evil")); }
-      else await C().setState(ST.gid, { notice: notice(tr(`${N(p)} (המגושם) בחר ב־${N(tp)} — הוא טוב. המשחק ממשיך.`, `${N(p)} (Klutz) chose ${N(tp)} — they are good. The game goes on.`)) });
+      if (!bad && tp.alignment === "evil") { ST.win = { team: "evil", why: tr(`${N(p)} (השלומיאל) בחר ב־${N(tp)}, שהוא רע.`, `${N(p)} (Klutz) chose ${N(tp)}, who is evil.`) }; render(); if (!(window.BKAuto && window.BKAuto.owns())) await declareWin(hereticFlip("evil")); }
+      else await C().setState(ST.gid, { notice: notice(tr(`${N(p)} (השלומיאל) בחר ב־${N(tp)} — הוא טוב. המשחק ממשיך.`, `${N(p)} (Klutz) chose ${N(tp)} — they are good. The game goes on.`)) });
     }
   }
 
