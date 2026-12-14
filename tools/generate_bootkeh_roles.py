@@ -257,7 +257,7 @@ ROLES = [
         "name_he": "פילוסוף",
         "ability_en": "Once per game, at night, choose a good character: gain that ability. If this character is in play, they are drunk.",
         "ability_he": "פעם אחת במשחק, בלילה, בחר דמות טובה: אתה מקבל את יכולתה. אם הדמות הזו כבר קיימת במשחק, היא הופכת לשיכורה.",
-        "icon": "🧪",
+        "icon": "🦉",
         "editions": ["crimson_guard", "sects_and_violets"],
         "firstNight": 2, "otherNight": 2
     },
@@ -458,7 +458,7 @@ ROLES = [
         "name_en": "Alchemist",
         "name_he": "אלכימאי",
         "ability_en": "You have a Minion ability. When using this, the Storyteller may prompt you to choose differently.",
-        "ability_he": "יש לך יכולת של אחד המשרתים במשחק (אך אתה בצד הטוב!).",
+        "ability_he": "יש לך יכולת של משרת שלא במשחק (אך אתה בצד הטוב!). כשאתה משתמש בה, מספר הסיפורים עשוי לבקש ממך לבחור אחרת.",
         "icon": "🧪",
         "editions": ["crimson_guard", "experimental"],
         "firstNight": 3, "otherNight": 0
@@ -858,7 +858,7 @@ ROLES = [
         "name_en": "Goblin",
         "name_he": "גובלין",
         "ability_en": "If you publicly claim to be the Goblin when nominated & are executed that day, your team wins.",
-        "ability_he": "אם אתה מצהיר פומבית 'אני הגובלין!' כשמעמידים אותך להדחה והעיירה בכל זאת מוציאה אותך להורג, הרעים מנצחים מיד!",
+        "ability_he": "אם אתה מצהיר פומבית 'אני הגובלין!' כשמעמידים אותך להדחה והעיירה בכל זאת מוציאה אותך להורג, הצוות שלך מנצח מיד!",
         "icon": "👺",
         "editions": ["crimson_guard", "experimental"],
         "firstNight": 0, "otherNight": 0

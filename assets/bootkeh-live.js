@@ -376,6 +376,8 @@
     else if (executeIt && b && b.seat) { const s = seats.find(x => x.seat === b.seat); if (s) s.alive = false; ST.executed = { seat: b.seat, day: st.day || 1 };
       text = tr(`${b.name} הוצא/ה להורג.`, `${b.name} was executed.`); }
     else text = tr("היום אף אחד לא הוצא להורג.", "Nobody was executed today.");
+    if (executeIt !== undefined && ST.execNote) text += " " + ST.execNote;   // a public roll-off (Psychopath) is told to everyone
+    ST.execNote = null;
     mirrorLocal(seats);
     const next = (st.day || 1) + 1;
     await setPhase("night", { seats, notice: notice(text + " " + tr(`לילה ${next} — כולם עוצמים עיניים.`, `Night ${next} — everyone close your eyes.`)) });
@@ -404,7 +406,9 @@
   }
   function checkWin(seats, executedSeat) { ST.win = winState(seats || (ST.game || {}).seats || [], executedSeat); render(); }
   async function declareWin(team) {
-    const why = (ST.win && ST.win.why) || "";
+    let why = (ST.win && ST.win.why) || "";
+    if (ST.lastKill && Date.now() - ST.lastKill.at < 60000 && ST.lastKill.text && !why.includes(ST.lastKill.text)) why = ST.lastKill.text + " " + why;   // who shot whom, not only "the Demon is dead"
+    ST.lastKill = null;
     const reveal = players().map(p => ({ seat: p.seat, name: p.name, role: p.role.id, icon: p.role.icon, he: p.role.name_he, en: p.role.name_en, align: p.alignment }));
     // an accusation still open when the game ends (a death by day, the Klutz…) is closed with it
     const nomOpen = ST.game && ST.game.nom && ST.game.nom.open;
@@ -733,6 +737,7 @@
     if (window.BKAuto && window.BKAuto.owns() && window.BKAuto.dayKill && await window.BKAuto.dayKill(seat, text)) return;   // the computer storyteller: someone who can't die now (Fool, Sailor, Lleech…)
     const st = ST.game || {}, seats = (st.seats || []).map(x => Object.assign({}, x)), s = seats.find(x => x.seat === seat);
     if (s) s.alive = false; mirrorLocal(seats);
+    ST.lastKill = { text, at: Date.now() };   // a day kill that ends the game is named in the end notice
     await C().setState(ST.gid, { seats, notice: notice(text) }); checkWin(seats);
   }
   async function handleDayAct(seat, a) {
@@ -763,8 +768,8 @@
       else await C().setState(ST.gid, { notice: notice(tr(`🏹 ${N(p)} טוען שהוא קוטל השדים וירה ב־${N(tp)}… כלום לא קרה.`, `🏹 ${N(p)} claims Slayer and shoots ${N(tp)}… nothing happens.`)) });
     }
     if (id === "psychopath" && tp) {
-      if (!bad && ts && ts.alive) await killSeat(t, tr(`🪓 הפסיכופת בחר ב־${N(tp)} — ${N(tp)} מת.`, `🪓 The Psychopath chose ${N(tp)} — ${N(tp)} dies.`));
-      else await tell(seat, tr("היכולת לא עבדה הפעם.", "Your ability didn't work this time."));
+      if (!bad && ts && ts.alive) await killSeat(t, tr(`🪓 ${N(p)} (הפסיכופת) בחר בפומבי ב־${N(tp)} — ${N(tp)} מת.`, `🪓 ${N(p)} (Psychopath) publicly chose ${N(tp)} — ${N(tp)} dies.`));
+      else await C().setState(ST.gid, { notice: notice(tr(`🪓 ${N(p)} (הפסיכופת) בחר בפומבי ב־${N(tp)}… כלום לא קרה.`, `🪓 ${N(p)} (Psychopath) publicly chose ${N(tp)}… nothing happens.`)) });   // the choice is public even when it fails
     }
     if (id === "klutz" && tp) {
       if (!bad && tp.alignment === "evil") { ST.win = { team: "evil", why: tr(`${N(p)} (המגושם) בחר ב־${N(tp)}, שהוא רע.`, `${N(p)} (Klutz) chose ${N(tp)}, who is evil.`) }; render(); if (!(window.BKAuto && window.BKAuto.owns())) await declareWin(hereticFlip("evil")); }
@@ -1059,7 +1064,7 @@
       alertPlayer(isHe ? "קיבלת מידע חדש" : "You have new info", d.info.slice(0, 90));
     }
     if (d && d.wake && d.wake.id !== PL.lastWake) {
-      if (PL.lastWake !== undefined) { const isHe = d.lang !== "en"; alertPlayer(isHe ? "התעוררת!" : "Wake up!", d.wake.text || ""); }
+      if (PL.lastWake !== undefined) { const isHe = d.lang !== "en"; const day = PL.game && PL.game.phase !== "night"; alertPlayer(day ? (isHe ? "תורך!" : "Your turn!") : (isHe ? "התעוררת!" : "Wake up!"), d.wake.text || ""); }
       PL.lastWake = d.wake.id; PL.pick = []; PL.rpick = [];
     } else if (d && !d.wake) PL.lastWake = PL.lastWake === undefined ? null : PL.lastWake;
     if (d) { PL.lastInfo = d.info; PL.seenOnce = true; }
@@ -1093,9 +1098,9 @@
     if (w && !answered) {
       const seats = ((s && s.seats) || []).filter(x => (w.self || x.seat !== d.seat) && (w.dead ? !x.alive : x.alive || x.seat === d.seat) && !(w.not || []).includes(x.seat));
       const pick = PL.pick || [], rpick = PL.rpick || [], nr = w.r || 0;
-      const roleList = ((s && s.script) || []).filter(r => !w.kinds || w.kinds.includes(r.type));
+      const roleList = ((s && s.script) || []).filter(r => (!w.kinds || w.kinds.includes(r.type)) && !(w.kinds && r.id === d.roleId));   // never offer your own character (a Philosopher picking Philosopher does nothing)
       const done = pick.length === (w.n || 0) && rpick.length === nr, skip = w.once && !pick.length && !rpick.length, any = w.n || nr;
-      html += `<section class="bkp-card bkp-wake"><div class="bkp-wake-top">🌙 <b>${T("התעוררת!", "You are awake!")}</b></div>
+      html += `<section class="bkp-card bkp-wake"><div class="bkp-wake-top">${s && s.phase !== "night" ? `☀️ <b>${T("תורך!", "Your turn!")}</b>` : `🌙 <b>${T("התעוררת!", "You are awake!")}</b>`}</div>
         <p class="bkp-wake-text">${esc(w.text || "")}</p>
         ${w.n ? `<small class="bkp-lbl">${T(`בחר ${w.n} ${w.n > 1 ? "שחקנים" : "שחקן"}`, `Choose ${w.n} player${w.n > 1 ? "s" : ""}`)}</small><div class="bkp-pickgrid">${seats.map(x => `<button type="button" class="${pick.includes(x.seat) ? "on" : ""}" onclick="window.BKLive.pickSeat(${x.seat})"><i>${x.seat}</i>${av(x, "sm")}${esc(String(x.name).split(" / ")[0])}</button>`).join("")}</div>` : ""}
         ${nr ? `<small class="bkp-lbl">${T("בחר תפקיד", "Choose a character")}</small><div class="bkp-pickgrid bkp-rolegrid">${roleList.map(r => `<button type="button" class="${rpick.includes(r.id) ? "on" : ""} ${esc(r.type)}" onclick="window.BKLive.pickRole('${esc(r.id)}')"><span>${r.icon || ""}</span>${esc(isHeG() ? r.name_he || r.name_en : r.name_en || r.name_he)}</button>`).join("")}</div>` : ""}
@@ -1227,7 +1232,11 @@
     document.documentElement.setAttribute("dir", isHe ? "rtl" : "ltr");
     if (!d && PL.game && PL.game.phase === "end" && PL.game.summary && window.BKStory) { root.innerHTML = summaryPage(PL.game); return; }
     if (!d) {
-      root.innerHTML = `<div class="bkp-end"><div class="bkp-candle">🕯️</div><h2>${PL.gone === "offline" ? T("אין חיבור", "Offline") : T("המשחק הסתיים", "This game has ended")}</h2>
+      const err = /^error:/.test(PL.gone || "");
+      root.innerHTML = err ? `<div class="bkp-end"><div class="bkp-candle">📡</div><h2>${T("אין חיבור למשחק", "Can't reach the game")}</h2>
+        <p>${T("המשחק לא נגמר — הדף פשוט לא הצליח להתחבר. בדוק את האינטרנט ורענן.", "The game hasn't ended — this page just couldn't connect. Check your internet and reload.")}</p>
+        <p><button type="button" class="bk-btn pri" onclick="location.reload()">${T("רענן", "Reload")}</button></p><p class="bk-muted">${String(PL.gone).slice(6).replace(/[^\w-]/g, "")}</p></div>`
+        : `<div class="bkp-end"><div class="bkp-candle">🕯️</div><h2>${PL.gone === "offline" ? T("אין חיבור", "Offline") : T("המשחק הסתיים", "This game has ended")}</h2>
         <p>${T("הדף הזה היה זמני ונמחק. תודה ששיחקת!", "This page was temporary and has been removed. Thanks for playing!")}</p></div>`;
       return;
     }

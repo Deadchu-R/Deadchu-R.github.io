@@ -1916,9 +1916,10 @@
         const he = (navigator.language || "he").startsWith("he");
         set("portalPlayerBadge", "");
         set("portalRoleIcon", "🕯️");
-        set("portalRoleName", why === "offline" ? (he ? "אין חיבור" : "Offline") : (he ? "המשחק הסתיים" : "This game has ended"));
+        const err = /^error:/.test(why || "");
+        set("portalRoleName", why === "offline" || err ? (he ? "אין חיבור" : "Offline") : (he ? "המשחק הסתיים" : "This game has ended"));
         set("portalCategoryPill", "");
-        set("portalRoleAbility", he ? "הדף הזה היה זמני ונמחק. תודה ששיחקת!" : "This page was temporary and has been removed. Thanks for playing!");
+        set("portalRoleAbility", err ? (he ? "המשחק לא נגמר — הדף לא הצליח להתחבר. בדוק את האינטרנט ורענן." : "The game hasn't ended — this page couldn't connect. Check your internet and reload.") : (he ? "הדף הזה היה זמני ונמחק. תודה ששיחקת!" : "This page was temporary and has been removed. Thanks for playing!"));
         set("portalFirstNight", "—");
         const c = $("#portalCurtain"); if (c) c.style.display = "none";
         return;

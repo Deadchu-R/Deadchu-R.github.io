@@ -264,7 +264,7 @@
         clearTimeout(timer); timer = setTimeout(() => cb(null, "expired"), Math.min(left, 2147e6));   // close the page at expiry
         cb(x);
       },
-      () => cb(null, "ended")
+      e => cb(null, "error:" + ((e && e.code) || "unknown"))   // a connection or permission problem, not the end of the game
     );
   };
 
