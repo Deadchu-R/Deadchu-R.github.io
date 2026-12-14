@@ -260,6 +260,8 @@
   async function addTime(k, sec) { const st = ST.game || {}; if (k === "day") await C().setState(ST.gid, { dayUntil: Math.max(Date.now(), st.dayUntil || 0) + sec * 1e3 });
     if (k === "win") await C().setState(ST.gid, { nomUntil: Math.max(Date.now(), st.nomUntil || 0) + sec * 1e3 });
     if (k === "def" && st.nom) await C().setState(ST.gid, { "nom.defUntil": Math.max(Date.now(), st.nom.defUntil || 0) + sec * 1e3 }); }
+  // dead players can be nominated only when the Zombuul is in the game's script (it may only look dead); otherwise list only the living
+  const nomineeOK = (st, x) => !!(x && (x.alive || ((st && st.script) || []).some(r => r && r.id === "zombuul")));
   const nomWindowOpen = st => st && st.phase === "nominate" && !(st.nom && st.nom.open) && (!st.nomUntil || Date.now() <= st.nomUntil + 3000);
   function timesHTML() { const t = times();
     return `<details class="bk-lp-sec bk-ie bk-times"><summary><h4>⏱ ${tr("זמנים", "Timers")}</h4><small>${tr(`דיון ${t.day} דק׳ · הגנה ${t.def} שנ׳ · הצעה ${t.win} שנ׳`, `talk ${t.day} min · defence ${t.def}s · nominate ${t.win}s`)}</small></summary>
@@ -753,7 +755,7 @@
         : !nomWindowOpen(st) ? tr("הזמן להאשמות נגמר להיום.", "Time for nominations is over today.")
         : !(me && me.alive) ? tr("רק שחקנים חיים מאשימים.", "Only living players nominate.")
         : today.by[seat] ? tr("כבר האשמת היום.", "You already nominated today.")
-        : !ts ? "?" : today.on[t] ? tr(`${N(ts)} כבר הואשם היום.`, `${N(ts)} was already nominated today.`) : "";
+        : !ts ? "?" : !nomineeOK(st, ts) ? tr(`${N(ts)} כבר מת — אי אפשר להאשים אותו.`, `${N(ts)} is dead — they can't be nominated.`) : today.on[t] ? tr(`${N(ts)} כבר הואשם היום.`, `${N(ts)} was already nominated today.`) : "";
       if (why) { await tell(seat, "⚖️ " + why); return; }
       await openNomFor(seat, t);
       return;
@@ -966,7 +968,7 @@
         : `${blockHTML(st)}
           <div class="bk-row">${timerTag(st.nomUntil, tr("להאשמה הבאה", "to nominate"))}${st.nomUntil ? `<button type="button" class="bk-btn sm" onclick="window.BKLive.addTime('win', 30)">+30 ${tr("שנ׳", "s")}</button>` : ""}</div>
           ${st.nomUntil && Date.now() > st.nomUntil ? `<p class="bk-st-note">${tr("הזמן להאשמות נגמר — אפשר לסיים את היום.", "Nomination time is over — you can end the day.")}</p>` : ""}
-          ${(() => { const today = st.today || { by: {}, on: {} }, canBy = alive.filter(s => !today.by[s.seat]), canOn = seats.filter(s => !today.on[s.seat]);
+          ${(() => { const today = st.today || { by: {}, on: {} }, canBy = alive.filter(s => !today.by[s.seat]), canOn = seats.filter(s => !today.on[s.seat] && nomineeOK(st, s));
             return canBy.length && canOn.length ? `<div class="bk-row"><label>${tr("מאשים (חיים שעוד לא האשימו)", "Accuser (alive, not yet today)")}<select id="bkNomBy">${opt(canBy)}</select></label>
             <label>${tr("מואשם (מי שעוד לא הואשם)", "Accused (not yet today)")}<select id="bkNomOn">${opt(canOn, (canOn.find(x => x.seat !== (canBy[0] || {}).seat) || {}).seat)}</select></label></div>
           <button type="button" class="bk-btn pri bk-wide bk-big" onclick="window.BKLive.openNom()">${tr("פתח האשמה — כולם יקבלו התראה", "Open accusation — everyone gets an alert")}</button>`
@@ -1184,7 +1186,7 @@
     if (alive && s.phase === "nominate" && !(s.nom && s.nom.open) && !nomWindowOpen(s)) html += `<p class="bkp-hint">⚖️ ${T("הזמן להאשמות נגמר להיום.", "Nomination time is over today.")}</p>`;
     if (alive && nomWindowOpen(s)) {
       if (today.by[d.seat]) html += `<p class="bkp-hint">⚖️ ${T("כבר האשמת היום.", "You already nominated today.")}</p>`;
-      else { const can = seats.filter(x => x.seat !== d.seat && !today.on[x.seat]), open = PL.day && PL.day.mode === "nom";
+      else { const can = seats.filter(x => x.seat !== d.seat && !today.on[x.seat] && nomineeOK(s, x)), open = PL.day && PL.day.mode === "nom";
         html += `<section class="bkp-card bkp-daycard">${timerTag(s.nomUntil, T("להאשמה", "to nominate"))}<button type="button" class="bkp-reveal" onclick="window.BKLive.pickDay('nom')">⚖️ ${open ? T("ביטול", "Cancel") : T("האשם שחקן", "Nominate a player")}</button>
           ${open ? `<small class="bkp-lbl">${T("את מי אתה מאשים? (כולם יקבלו התראה)", "Whom do you nominate? (everyone is alerted)")}</small>${pickGrid("nom", can)}
             <button type="button" class="bkp-reveal" ${PL.day.sel ? "" : "disabled"} onclick="window.BKLive.playerNom()">${PL.day.sel ? T(`האשם את ${esc(String((seats.find(x => x.seat === PL.day.sel) || {}).name || "").split(" / ")[0])}`, `Nominate ${esc(String((seats.find(x => x.seat === PL.day.sel) || {}).name || "").split(" / ")[0])}`) : T("בחר שחקן", "Choose a player")}</button>` : ""}</section>`; }
