@@ -651,10 +651,13 @@
     if (isSpent(seat)) return; (ST.spentLocal = ST.spentLocal || {})[seat] = true;
     try { await C().setFields(ST.gid, key(seat), { spent: true }); } catch (e) { console.warn(e); }
   }
-  function bcastChoosers(st) {
+  // died = seats that died today, when known (the computer storyteller passes it): the Godfather wakes only if an Outsider died
+  function bcastChoosers(st, died) {
     const R = window.BKRules, first = (st.day || 1) === 1, out = [];
+    const outsiderDied = !Array.isArray(died) || died.some(s => ((players().find(x => x.seat === s) || {}).role || {}).type === "outsider");
     for (const p of wokeList(st)) {
       if (shownId(p) === "ravenkeeper") continue;   // wakes only if they die tonight (see the night runner)
+      if (shownId(p) === "godfather" && !first && !outsiderDied) continue;
       const a = R.action(p, first, he() ? "he" : "en");
       if (!(a.n || a.r)) continue;
       if (a.once && isSpent(p.seat)) continue;
@@ -662,8 +665,9 @@
     }
     return out;
   }
-  async function broadcastNight() {
-    const st = ST.game || {}, run = runState(st), list = bcastChoosers(st);
+  // wake everyone who chooses tonight (opts.died: seats that died today, when known)
+  async function broadcastNight(opts) {
+    const st = ST.game || {}, run = runState(st), list = bcastChoosers(st, opts && opts.died);
     ST.bcast = { night: st.day, ids: {}, done: false };
     for (const { p, a } of list) {
       const id = "w" + Date.now() + "_" + p.seat;

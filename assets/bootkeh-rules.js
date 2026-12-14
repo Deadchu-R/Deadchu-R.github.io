@@ -105,10 +105,12 @@
     const one = (target, r2) => say(lang, `אחד מהשניים האלה הוא ${nm(r2, lang)}: ${pairWith(players, p, target).join(" או ")}.`, `One of these two is the ${nm(r2, lang)}: ${pairWith(players, p, target).join(" or ")}.`);
     const fakeOne = r2 => say(lang, `אחד מהשניים האלה הוא ${nm(r2, lang)}: ${fakePair(players, p, r2.id).join(" או ")}.`, `One of these two is the ${nm(r2, lang)}: ${fakePair(players, p, r2.id).join(" or ")}.`);
 
+    // the Godfather starts knowing which Outsiders are in play (added to their evil team info)
+    const gfInfo = () => real.id !== "godfather" ? "" : os.length ? say(lang, ` האאוטסיידרים במשחק: ${os.map(x => nm(x.role, lang)).join(", ")}.`, ` Outsiders in play: ${os.map(x => nm(x.role, lang)).join(", ")}.`) : say(lang, " אין אאוטסיידרים במשחק.", " No Outsiders are in play.");
     // evil team info (the Lunatic gets made-up evil info; the Marionette isn't shown to the Minions)
     const small = players.length < 7;   // official: no Minion / Demon info with 5–6 players
     if (small && (real.type === "demon" || (real.type === "minion" && real.id !== "marionette"))) {
-      out.truth = say(lang, "במשחק של 5–6 שחקנים הרעים לא מכירים זה את זה.", "With 5–6 players, the evil team does not learn each other.");
+      out.truth = say(lang, "במשחק של 5–6 שחקנים הרעים לא מכירים זה את זה.", "With 5–6 players, the evil team does not learn each other.") + gfInfo();
       return out;
     }
     if (real.type === "demon") {
@@ -131,6 +133,7 @@
       const others = minions.filter(x => x !== p && x.role.id !== "marionette");
       out.truth = say(lang, `השד שלך: ${names(demons) || "לא ידוע"}.${others.length ? ` משרתים נוספים: ${names(others)}.` : ""}`, `Your Demon: ${names(demons) || "unknown"}.${others.length ? ` Other Minions: ${names(others)}.` : ""}`);
       if (players.some(x => x.role.id === "damsel")) out.truth += say(lang, " העלמה במצוקה נמצאת במשחק.", " The Damsel is in play.");
+      out.truth += gfInfo();
       return out;
     }
 

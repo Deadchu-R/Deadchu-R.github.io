@@ -279,7 +279,7 @@
         }
       }
       if (st.seats) { X().mirrorLocal(st.seats); X().ST.run = null; }   // the dead don't wake, even if this page missed a death
-      await LV().broadcastNight();
+      await LV().broadcastNight({ died: n.died || [] });
       n.ids = Object.assign({}, (X().ST.bcast && X().ST.bcast.ids) || {});
       const run = X().ST.run || {}; for (const s of Object.keys(n.ids)) n.wn[s] = ((run.wakeA || {})[s] || {}).n || 0;
       await extraWakes(n, st, first);
@@ -342,6 +342,8 @@
     }
     return false;
   }
+  // did an Outsider die today (the Godfather kills tonight only then)
+  const gfDay = n => (n.died || []).some(s => (bySeat(s) || { role: {} }).role.type === "outsider");
   // wake-ups the shared night doesn't send: the Po's three, a Zombuul that didn't kill or only looks dead, the Lleech,
   // Minions the Vigormortis killed (they keep their ability), a dead Moonchild who still has to choose
   async function extraWakes(n, st, first) {
@@ -362,13 +364,13 @@
         const m = alchOf(p), ab = alchAbil(p), ex = X().ST.executed;
         if (ab !== "alchemist" && !(g.alchSpent || {})[p.seat]) {
           const a0 = R().action(actor(p), first, lang());
-          if (a0.n || a0.r) { delete n.ids[p.seat]; const not = ab === "devils_advocate" && g.da && g.da.day === day - 1 ? [g.da.seat] : []; await send(p, { n: a0.n, r: a0.r || 0, kinds: a0.kinds, self: a0.self, once: !!a0.once, not, text: tr("יכולת המשרת שלך (אתה עדיין בצד הטוב): ", "Your Minion ability (you are still good): ") + a0.text }); }
+          if ((a0.n || a0.r) && !(ab === "godfather" && (first || !gfDay(n)))) { delete n.ids[p.seat]; const not = ab === "devils_advocate" && g.da && g.da.day === day - 1 ? [g.da.seat] : []; await send(p, { n: a0.n, r: a0.r || 0, kinds: a0.kinds, self: a0.self, once: !!a0.once, not, text: tr("יכולת המשרת שלך (אתה עדיין בצד הטוב): ", "Your Minion ability (you are still good): ") + a0.text }); }
         } else if (["spy", "widow"].includes(m) && !first && ex && ex.day === day - 1) {
           const rn = nm(B().getRole(m));
           delete n.ids[p.seat]; await send(p, { n: 1, once: true, self: false, text: tr(`היום מישהו הוצא להורג: ניחוש פומבי (לא חובה) — מי ה${rn}? אם צדקת, השד חייב לבחור בו הלילה.`, `Someone was executed today: a public guess (optional) — who is the ${rn}? If you're right, the Demon must choose them tonight.`) });
         }
       }
-      if (!alive(p) && kept(g, p) && !n.ids[p.seat]) { const a0 = R().action(p, first, lang()); if (a0.n || a0.r) await send(p, { n: a0.n, r: a0.r || 0, kinds: a0.kinds, self: a0.self, text: tr("השד הרג אותך, אבל היכולת שלך נשארה: ", "The Demon killed you, but you keep your ability: ") + a0.text }); }
+      if (!alive(p) && kept(g, p) && !n.ids[p.seat] && !(id === "godfather" && !first && !gfDay(n))) { const a0 = R().action(p, first, lang()); if (a0.n || a0.r) await send(p, { n: a0.n, r: a0.r || 0, kinds: a0.kinds, self: a0.self, text: tr("השד הרג אותך, אבל היכולת שלך נשארה: ", "The Demon killed you, but you keep your ability: ") + a0.text }); }
     }
     if (g.moon && g.moon.target == null) await moonWake(g, n);
     save();
