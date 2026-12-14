@@ -162,6 +162,12 @@
     await db.collection("bk_games").doc(gameId).collection("p").doc(key).update({ roleId: r.id || "", icon: r.icon || "", type: r.type || "", name_en: r.name_en || "", name_he: r.name_he || "",
       ability_en: r.ability_en || "", ability_he: r.ability_he || "", image: (r && r.custom && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(r.image || "")) && String(r.image).length < 120000) ? r.image : "", alignment: alignment || "good", updatedAt: FV.FieldValue.serverTimestamp() });
   };
+  // Storyteller: the Philosopher gained another character's ability — their card stays the Philosopher, with one line
+  // naming the ability they now have (no type such as OUTSIDER, so the card shows only what the Philosopher needs).
+  C.setGained = async (gameId, key, r) => {
+    await storyteller();
+    await db.collection("bk_games").doc(gameId).collection("p").doc(key).update({ gained: r ? { id: r.id || "", icon: r.icon || "", name_en: r.name_en || "", name_he: r.name_he || "", ability_en: r.ability_en || "", ability_he: r.ability_he || "" } : null, updatedAt: FV.FieldValue.serverTimestamp() });
+  };
   // Player: "Got it" — they saw their latest info (the storyteller sees a ✓ and moves on).
   C.seen = async (gameId, key, infoAt) => {
     await C.ready;

@@ -583,19 +583,37 @@ html.bk-tv-mode body > *:not(#bkTV) { display: none !important; }
 .bootkeh-modal { max-height: calc(var(--bk-vh, 100vh) - 24px); }
 
 /* ---------- players' phones: day actions, Spent, the players list with private notes ---------- */
-.bkp-spent { display: inline-block; vertical-align: middle; margin-inline-start: 6px; padding: 2px 9px; border-radius: 999px; font: 800 11px/1.5 var(--bk-font-sans); letter-spacing: .08em; text-transform: uppercase;
-  color: #fecaca; background: rgba(127, 29, 29, .55); border: 1px solid rgba(248, 113, 113, .6); }
 .bkp-daycard { display: grid; gap: 8px; }
-.bkp-daycard.spent { opacity: .8; }
 .bkp-townlist { display: grid; gap: 6px; }
-.bkp-trow { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
-.bkp-trow i { font-style: normal; opacity: .6; min-width: 1.4em; text-align: center; }
-.bkp-trow b { white-space: nowrap; }
+/* the players list: one row per player; tap a row to open your private note card (claim, guess, notes) */
+.bkp-trow { display: grid; gap: 8px; padding: 0; border-radius: 10px; background: rgba(255, 255, 255, .04); min-width: 0; }
+.bkp-thead { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+div.bkp-thead { cursor: default; }
+.bkp-trow i { font-style: normal; opacity: .6; min-width: 1.4em; text-align: center; flex: none; }
+.bkp-trow b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; flex: none; }
+.bkp-trow .bk-avatar { flex: none; }
 .bkp-trow.dead { opacity: .62; } .bkp-trow.dead b { text-decoration: line-through; text-decoration-color: rgba(248, 113, 113, .7); }
 .bkp-trow.me { box-shadow: 0 0 0 1px rgba(212, 175, 55, .55) inset; }
-.bkp-trow small { font-size: 12px; color: var(--bk-text-muted, #b8a98a); }
-.bkp-trow input { flex: 1; min-width: 0; width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(0, 0, 0, .3); color: #f3e7cb; font: 500 14px/1.3 var(--bk-font-sans); }
-.bkp-trow.dead input, .bkp-trow.dead small { grid-column: auto; }
+.bkp-trow.open { box-shadow: 0 0 0 1px rgba(212, 175, 55, .35) inset; background: rgba(255, 255, 255, .07); }
+.bkp-trow small { font-size: 12px; color: var(--bk-text-muted, #b8a98a); flex: none; }
+.bkp-tsum { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; overflow: hidden; justify-content: flex-end; }
+.bkp-tclaim { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border-radius: 999px; background: rgba(212, 175, 55, .14); font-size: 12px; }
+.bkp-tnote { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; opacity: .75; text-align: end; }
+.bkp-tadd { font-size: 12px; opacity: .55; white-space: nowrap; }
+.bkp-guess { flex: none; width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.bkp-guess.good { background: #60a5fa; } .bkp-guess.evil { background: #f87171; }
+.bkp-tnotecard { display: grid; gap: 6px; padding: 0 10px 10px; min-width: 0; }
+.bkp-tnotecard select, .bkp-tnotecard textarea { width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(0, 0, 0, .3); color: #f3e7cb; font: 500 14px/1.35 var(--bk-font-sans); }
+.bkp-tnotecard textarea { resize: vertical; min-height: 64px; overflow-wrap: anywhere; }
+.bkp-guessrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.bkp-guessrow button { min-width: 0; padding: 8px 4px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(0, 0, 0, .25); color: #f3e7cb; font: 700 13px/1.2 var(--bk-font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.bkp-guessrow button.on.good { background: rgba(96, 165, 250, .3); border-color: #60a5fa; }
+.bkp-guessrow button.on.evil { background: rgba(248, 113, 113, .3); border-color: #f87171; }
+.bkp-guessrow button.on.unk { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .4); }
+.bkp-tclose { justify-self: end; }
+.bkp-gained { text-align: start; background: rgba(212, 175, 55, .1); border: 1px solid rgba(212, 175, 55, .35); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
+.bkp-gained small { color: #7a5320; font-weight: 700; font-size: 12px; }
+.bkp-gained p { margin: 4px 0 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
 .bk-presets { margin-bottom: 8px; }
 .bk-bcast .bk-run-steps li.ok { opacity: .95; }
 

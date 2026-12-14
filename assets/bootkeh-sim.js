@@ -116,6 +116,7 @@
     C.act = async (gid, key, wakeId, targets, roles) => { const d = pg(key); if (d) { d.act = { wake: wakeId, targets: (targets || []).map(Number), roles: (roles || []).map(String), at: now() }; fire("players"); } };
     C.dayAct = async (gid, key, kind, targets) => { const d = pg(key); if (d) { d.act = { wake: null, kind: String(kind), targets: (targets || []).map(Number), roles: [], at: now() }; fire("players"); } };
     C.setFields = async (gid, key, f) => { const d = pg(key); if (d) { if ("spent" in f) d.spent = f.spent; fire("players"); } };
+    C.setGained = async (gid, key, r) => { const d = pg(key); if (!d) return; d.gained = r ? { id: r.id || "", icon: r.icon || "", name_en: r.name_en || "", name_he: r.name_he || "", ability_en: r.ability_en || "", ability_he: r.ability_he || "" } : null; fire("players"); };
     C.setRole = async (gid, key, r, alignment) => {
       const d = pg(key); if (!d) return;
       Object.assign(d, { roleId: r.id || "", icon: r.icon || "", type: r.type || "", name_en: r.name_en || "", name_he: r.name_he || "", ability_en: r.ability_en || "", ability_he: r.ability_he || "", alignment: alignment || "good" });

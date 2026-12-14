@@ -565,7 +565,8 @@
       if (e.keepTrue) p.thinks = r.id;                     // the Philosopher keeps being the Philosopher, with that ability
       else { p.role = r; p.thinks = null; p.alignment = ["minion", "demon"].includes(r.type) ? "evil" : "good"; }
       B().saveLive && B().saveLive();   // the saved game follows the change (so it is still "this game")
-      await C().setRole(ST.gid, k, r, ["minion", "demon"].includes(((e.keepTrue ? p.role : r) || {}).type) ? "evil" : "good");
+      if (e.keepTrue && C().setGained) await C().setGained(ST.gid, k, r);   // the Philosopher's card stays the Philosopher, plus the ability it gained
+      else await C().setRole(ST.gid, k, r, ["minion", "demon"].includes(((e.keepTrue ? p.role : r) || {}).type) ? "evil" : "good");
       B().renderBoardView && B().renderBoardView();
     }
     if (e.kind === "kill") { ST.pendingKills = (ST.pendingKills || []).concat(p.seat); }
@@ -762,8 +763,11 @@
     // only when the rules allow it (e.g. the Psychopath: by day, before nominations; nobody during a vote or at night)
     if (!dayAbilityOk(cfg, st)) { await tell(seat, tr("אי אפשר להשתמש ביכולת עכשיו — רק בזמן שהחוקים מאפשרים.", "You can't use your ability now — only when the rules allow it.")); return; }
     if (cfg.daily) { const k = "used_" + seat + "_" + (st.day || 1); if (ST[k]) { await tell(seat, tr("כבר השתמשת ביכולת היום.", "You already used your ability today.")); return; } ST[k] = 1; }
-    const bad = p.isDrunk || (ST.dayPoison || []).includes(seat) || p.thinks;   // drunk / poisoned (or only thinks they are it): no effect
-    if (cfg.once) { if (isSpent(seat)) { await tell(seat, tr("כבר השתמשת ביכולת הזו (Spent).", "You already used this ability (Spent).")); return; } await markSpent(seat); }
+    let bad = p.isDrunk || (ST.dayPoison || []).includes(seat) || (p.thinks && p.role.id !== "philosopher");   // drunk / poisoned (or only thinks they are it): no effect
+    // a once-per-game ability used again: it just has no effect (the player is never told it is used up; only the storyteller sees why)
+    // (a Philosopher's own choice already used its "spent" mark, so the ability it gained keeps its own once-per-game mark)
+    const phil = p.role.id === "philosopher", used = phil ? !!ST["used_once_" + seat] : isSpent(seat);
+    if (cfg.once) { if (used) { bad = true; ST.msg = tr(`ℹ️ ${N(p)} השתמש שוב ביכולת חד־פעמית שכבר נוצלה — אין השפעה.`, `ℹ️ ${N(p)} used a once-per-game ability again — it was already used, no effect.`); } else if (phil) ST["used_once_" + seat] = 1; else await markSpent(seat); }
     if (id === "slayer" && tp) {
       if (!bad && (tp.role.type === "demon" || (window.BKAuto && window.BKAuto.looksDemon && window.BKAuto.looksDemon(tp))) && ts && ts.alive) await killSeat(t, tr(`🏹 ${N(p)} (קוטל השדים) ירה ב־${N(tp)} — ${N(tp)} מת!`, `🏹 ${N(p)} (Slayer) shot ${N(tp)} — ${N(tp)} dies!`));
       else await C().setState(ST.gid, { notice: notice(tr(`🏹 ${N(p)} טוען שהוא קוטל השדים וירה ב־${N(tp)}… כלום לא קרה.`, `🏹 ${N(p)} claims Slayer and shoots ${N(tp)}… nothing happens.`)) });
@@ -1157,7 +1161,19 @@
   // private notes next to each player (only on this phone)
   const noteKey = () => "bk_notes_" + PL.gid + "_" + PL.key;
   function notes() { try { return JSON.parse(localStorage.getItem(noteKey()) || "{}"); } catch (e) { return {}; } }
-  function setNote(seat, v) { const n = notes(); if (v && v.trim()) n[seat] = v.slice(0, 300); else delete n[seat]; try { localStorage.setItem(noteKey(), JSON.stringify(n)); } catch (e) {} }
+  // a note is { c: the character they claim, g: your guess "good" / "evil", t: free text } (an older note was only text)
+  const noteOf = (n, seat) => { const v = n[seat]; return !v ? {} : typeof v === "string" ? { t: v } : v; };
+  /** Saves one field of your private note about a seat (only on this phone). field = "c" | "g" | "t" */
+  function setNote(seat, v, field) {
+    const n = notes(), o = Object.assign({}, noteOf(n, seat)), f = field || "t";
+    o[f] = f === "t" ? String(v || "").slice(0, 600) : String(v || "").slice(0, 40);
+    Object.keys(o).forEach(k => { if (!o[k] || !String(o[k]).trim()) delete o[k]; });
+    if (Object.keys(o).length) n[seat] = o; else delete n[seat];
+    try { localStorage.setItem(noteKey(), JSON.stringify(n)); } catch (e) {}
+    if (f !== "t") renderPlayer();   // the chips and the summary follow a pick at once; typing redraws on the next update
+  }
+  /** Opens / closes the note card of one player (one open at a time). */
+  function openNote(seat) { PL.noteOpen = PL.noteOpen === seat ? null : seat; renderPlayer(); }
   function dayHTML(d, s, T) {
     if (!s || !["day", "nominate"].includes(s.phase) && !(s.phase === "dawn")) return "";
     const seats = s.seats || [], me = seats.find(x => x.seat === d.seat), alive = me && me.alive, today = s.today || { by: {}, on: {} };
@@ -1174,11 +1190,10 @@
             <button type="button" class="bkp-reveal" ${PL.day.sel ? "" : "disabled"} onclick="window.BKLive.playerNom()">${PL.day.sel ? T(`האשם את ${esc(String((seats.find(x => x.seat === PL.day.sel) || {}).name || "").split(" / ")[0])}`, `Nominate ${esc(String((seats.find(x => x.seat === PL.day.sel) || {}).name || "").split(" / ")[0])}`) : T("בחר שחקן", "Choose a player")}</button>` : ""}</section>`; }
     }
     // a day ability
-    const cfg = DAY[d.roleId];
+    const cfg = DAY[(d.gained && d.gained.id) || d.roleId];   // a Philosopher uses the day ability it gained
     if (cfg && s.phase !== "dawn") {
-      const usable = (cfg.deadOnly ? !alive : alive) && dayAbilityOk(cfg, s), spent = cfg.once && d.spent;
-      if (spent) html += `<section class="bkp-card bkp-daycard spent"><div><b>${d.icon || ""} ${esc(isHeG() ? d.name_he : d.name_en)}</b> <span class="bkp-spent">Spent</span></div><p class="bkp-hint">${T("השתמשת ביכולת שלך.", "You used your ability.")}</p></section>`;
-      else if (usable && cfg.n) { const open = PL.day && PL.day.mode === "day", list = seats.filter(x => x.alive && (x.seat !== d.seat));
+      const usable = (cfg.deadOnly ? !alive : alive) && dayAbilityOk(cfg, s);   // never marked "used up": the player has to remember it
+      if (usable && cfg.n) { const open = PL.day && PL.day.mode === "day", list = seats.filter(x => x.alive && (x.seat !== d.seat));
         html += `<section class="bkp-card bkp-daycard"><button type="button" class="bkp-reveal" onclick="window.BKLive.pickDay('day')">${d.icon || "✨"} ${open ? T("ביטול", "Cancel") : T("השתמש ביכולת", "Use your ability")}</button>
           <p class="bkp-hint">${esc(isHeG() ? cfg.he : cfg.en)}${PL.usedAt && Date.now() - PL.usedAt < 60000 ? " · " + T("נשלח ✓", "sent ✓") : ""}</p>
           ${open ? `${pickGrid("day", list)}<button type="button" class="bkp-reveal" ${PL.day.sel ? "" : "disabled"} onclick="window.BKLive.playerDay()">${T("אישור — בפומבי", "Confirm — in public")}</button>` : ""}</section>`; }
@@ -1204,14 +1219,29 @@
   }
   function townHTML(d, s, T) {
     if (!s || !s.seats) return "";
-    const n = notes(), row = x => `<div class="bkp-trow${x.alive ? "" : " dead"}${x.seat === d.seat ? " me" : ""}"><i>${x.seat}</i>${av(x, "sm")}<b>${esc(String(x.name).split(" / ")[0])}</b>${x.alive ? "" : `<small>${x.ghost ? T("👻 יש הצבעה", "👻 has a vote") : "✝"}</small>`}
-      ${x.seat === d.seat ? `<small>${T("אתה", "you")}</small>` : `<input type="text" id="bkpNote-${x.seat}" maxlength="300" value="${esc(n[x.seat] || "")}" placeholder="${T("הערה (רק אצלך)…", "Note (only you)…")}" oninput="window.BKLive.setNote(${x.seat}, this.value)">`}</div>`;
+    const n = notes(), script = s.script || [], roleOf = id => script.find(r => r.id === id), nm = r => esc(isHeG() ? r.name_he || r.name_en : r.name_en || r.name_he);
+    const TYPES = [["townsfolk", "תושבים", "Townsfolk"], ["outsider", "זרים", "Outsiders"], ["minion", "משרתים", "Minions"], ["demon", "שדים", "Demons"], ["traveller", "נוסעים", "Travellers"]];
+    const roleSelect = (seat, c) => `<select id="bkpClaim-${seat}" onchange="window.BKLive.setNote(${seat}, this.value, 'c')"><option value="">${T("— לא טען —", "— no claim —")}</option>${TYPES.map(([k, h, e]) => { const rs = script.filter(r => r.type === k); return rs.length ? `<optgroup label="${T(h, e)}">${rs.map(r => `<option value="${esc(r.id)}"${r.id === c ? " selected" : ""}>${r.icon || ""} ${nm(r)}</option>`).join("")}</optgroup>` : ""; }).join("")}</select>`;
+    const row = x => {
+      const me = x.seat === d.seat, o = noteOf(n, x.seat), cr = o.c && roleOf(o.c), open = !me && PL.noteOpen === x.seat;
+      const sum = me ? `<small>${T("אתה", "you")}</small>` : `<span class="bkp-tsum">${o.g ? `<em class="bkp-guess ${o.g}" title="${o.g === "evil" ? T("חושד שרע", "I think evil") : T("חושב שטוב", "I think good")}"></em>` : ""}${cr ? `<span class="bkp-tclaim">${cr.icon || ""} ${nm(cr)}</span>` : ""}${o.t ? `<span class="bkp-tnote">${esc(o.t)}</span>` : ""}${!o.g && !cr && !o.t ? `<span class="bkp-tadd">📝 ${T("הערה", "Note")}</span>` : ""}</span>`;
+      const head = `<i>${x.seat}</i>${av(x, "sm")}<b>${esc(String(x.name).split(" / ")[0])}</b>${x.alive ? "" : `<small>${x.ghost ? T("👻 יש הצבעה", "👻 has a vote") : "✝"}</small>`}${sum}`;
+      return `<div class="bkp-trow${x.alive ? "" : " dead"}${me ? " me" : ""}${open ? " open" : ""}">${me ? `<div class="bkp-thead">${head}</div>` : `<button type="button" class="bkp-thead" aria-expanded="${open}" onclick="window.BKLive.openNote(${x.seat})">${head}</button>`}
+        ${open ? `<div class="bkp-tnotecard">
+          <small class="bkp-lbl">${T("טוען שהוא", "Claims to be")}</small>${roleSelect(x.seat, o.c)}
+          <small class="bkp-lbl">${T("מה אני חושב", "My guess")}</small>
+          <div class="bkp-guessrow">${[["good", T("טוב", "Good")], ["", T("לא יודע", "Not sure")], ["evil", T("רע", "Evil")]].map(([g, l]) => `<button type="button" class="${g || "unk"}${(o.g || "") === g ? " on" : ""}" aria-pressed="${(o.g || "") === g}" onclick="window.BKLive.setNote(${x.seat}, '${g}', 'g')">${l}</button>`).join("")}</div>
+          <small class="bkp-lbl">${T("הערות", "Notes")}</small>
+          <textarea id="bkpNote-${x.seat}" maxlength="600" rows="3" placeholder="${T("מה אמר, במי הצביע, מה חשוד…", "What they said, who they voted for, what's odd…")}" oninput="window.BKLive.setNote(${x.seat}, this.value, 't')">${esc(o.t || "")}</textarea>
+          <button type="button" class="bkp-btn bkp-tclose" onclick="window.BKLive.openNote(${x.seat})">${T("סגור", "Close")}</button></div>` : ""}</div>`;
+    };
     const al = s.seats.filter(x => x.alive), dd = s.seats.filter(x => !x.alive);
     return `<section class="bkp-card bkp-townlist"><h3>${T("השחקנים", "The players")}</h3>
       <small class="bkp-lbl">${T(`חיים · ${al.length}`, `Alive · ${al.length}`)}</small>${al.map(row).join("")}
       ${dd.length ? `<small class="bkp-lbl">${T(`מתים · ${dd.length}`, `Dead · ${dd.length}`)}</small>${dd.map(row).join("")}` : ""}
-      <p class="bkp-hint">📝 ${T("ההערות נשמרות רק בטלפון שלך — אף אחד אחר לא רואה אותן.", "Notes are kept only on your phone — nobody else sees them.")}</p></section>`;
+      <p class="bkp-hint">📝 ${T("לחץ על שחקן כדי לרשום מה טען, מה אתה חושב ועוד. נשמר רק בטלפון שלך — אף אחד אחר לא רואה.", "Tap a player to note what they claim, your guess and more. Kept only on your phone — nobody else sees it.")}</p></section>`;
   }
+
 
   // the page a player sees after the game, once their private page is gone (or from the group link): the summary only
   function summaryPage(s) {
@@ -1289,9 +1319,10 @@
         ${PL.reveal ? `<div class="bkp-role-body">
           <div class="bkp-seat">${av(((s && s.seats) || []).find(x => x.seat === d.seat) || d, "sm")} ${T("מושב", "Seat")} ${d.seat} · ${esc(d.name)}${alive ? "" : " · " + T("מת", "dead")}</div>
           ${window.BKCard ? window.BKCard.html({ role: d, seat: d.seat, name: d.name, alignment: d.alignment, info: d.info, lang: isHe ? "he" : "en" }) : window.BKArt ? window.BKArt.html(d, "lg", d.icon) : `<div class="bkp-icon">${d.icon || "🎭"}</div>`}
-          <h2>${esc(name)}${d.spent ? ` <span class="bkp-spent">Spent</span>` : ""}</h2>
+          <h2>${esc(name)}</h2>
           <div class="bkp-pills"><span class="${esc(d.type)}">${esc(String(d.type || "").toUpperCase())}</span><span class="${esc(d.alignment)}">${d.alignment === "evil" ? T("רעים", "Evil") : T("טובים", "Good")}</span></div>
           <p class="bkp-ability">${esc(ability)}</p>
+          ${d.gained ? `<div class="bkp-gained"><small>${T("היכולת שקיבלת", "The ability you gained")}</small><p><b>${d.gained.icon || "✨"} ${esc(isHe ? d.gained.name_he || d.gained.name_en : d.gained.name_en || d.gained.name_he)}</b> — ${esc(isHe ? d.gained.ability_he || d.gained.ability_en : d.gained.ability_en || d.gained.ability_he)}</p></div>` : ""}
           ${d.info ? `<div class="bkp-info"><small>${T("המידע האחרון שלך", "Your latest info")}</small><p>${esc(d.info)}</p></div>` : ""}
 
         </div>` : `<p class="bkp-hint">${T("מוסתר — כדי ששכנים לא יראו.", "Hidden — so your neighbours can't see.")}</p>`}
@@ -1467,7 +1498,7 @@
 
   window.BKLive = { playerKey: () => PL.gid && PL.key ? { gid: PL.gid, key: PL.key } : null, redrawPlayer: () => renderPlayer(), keepScroll, devMode, decide: decideOpt, toggleRcpt, sendCustom, pickRole, endDay, declareWin, dismissWin: () => { ST.win = null; render(); }, runWake, runSend, runGo, pickSeat, sendPick, gotIt, useChip, sendInfo, editInfo: (seat, v) => { ST.edit[seat] = v; }, ieToggle: o => { ST.ieOpen = o; },
     groupSend, openLobby, startFlow, toggleDeath, announceDawn, openRoles, closeRoles, attach, render, syncSeats, setPhase, announce, openNom, toggleHand, closeNom, sendNight, draft: (seat, v) => { ST.draft[seat] = v; },
-    toggleManual: () => { ST.manual = !ST.manual; render(); }, openDevAll, devAllUrl, startVote, addTime, setTime, autoNight, autoText, broadcastNight, checkBcast, endNightAuto, announcePreset, playerNom, playerDay, pickDay, setNote, autoToggle: o => { ST.autoOpen = o; }, openPlayer, enableAlerts, playerVote, playerDefend, toggleReveal,
+    toggleManual: () => { ST.manual = !ST.manual; render(); }, openDevAll, devAllUrl, startVote, addTime, setTime, autoNight, autoText, broadcastNight, checkBcast, endNightAuto, announcePreset, playerNom, playerDay, pickDay, setNote, openNote, autoToggle: o => { ST.autoOpen = o; }, openPlayer, enableAlerts, playerVote, playerDefend, toggleReveal,
     // for the computer storyteller (assets/bootkeh-auto.js)
     _auto: { ST, tally, needed, winState, actsTonight, poisonedTonight, applyEffect, key, notice, phaseName, runState, rulesCtx, times, mirrorLocal } };
 })();
