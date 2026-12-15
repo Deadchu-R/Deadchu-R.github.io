@@ -520,7 +520,7 @@
         const tried = (D.tried = D.tried || {})[me] = D.tried[me] || [];   // an evil bot doesn't keep hitting a player who didn't die (a Soldier)
         for (let i = 0; i < n && pool.length; i++) {
           const good = pool.filter(s => !evil(s)), fresh = good.filter(s => !tried.includes(s));
-          let pref = evil(me) ? (fresh.length ? fresh : good) : pool, pick = null;
+          let pref = evil(me) ? (fresh.length ? fresh : good.length ? good : pool.filter(s => s !== me)) : pool, pick = null;   // no good player left to hit: not itself
           const guard = /מוגן|להגן|protect|safe/i.test(w.text || "");
           if (evil(me) && pref.length) pick = evilPick(me, pref);   // evil hits whoever scares it most (a public Alsaahir, a loaded Slayer)
           else if (guard && !w.self && Math.random() < 0.6) {   // a protector covers a player the town needs alive, once they're out in the open
@@ -596,7 +596,8 @@
     const gob = (AU().peek && AU().peek().gob) || null;
     if (gob && +gob.seat === +on && gob.day === (st.day || 1)) return evil(me) && evil(on);   // a public Goblin claim: executing it wins for the claimer's team, so good never votes
     if (evil(me)) {
-      if (evil(on)) return Math.random() < ((truth(on) || {}).role.type === "demon" ? 0.03 : 0.12);
+      if (evil(on)) return !(st.seats || []).some(x => x.alive && !evil(x.seat)) && (truth(on) || {}).role.type !== "demon" ? true   // no good player left alive: executing a teammate brings the win
+        : Math.random() < ((truth(on) || {}).role.type === "demon" ? 0.03 : 0.12);
       if (alive <= 4) return Math.random() < 0.85;   // the endgame: every good death counts
       const rush = 0.2 + 0.6 * talk(on) - (vortoxOn() ? 0.15 : 0);   // blend in: vote with the room, so the votes don't give the team away
       return Math.random() < (s.alive ? rush : rush * 0.6);

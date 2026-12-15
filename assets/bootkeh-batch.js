@@ -54,11 +54,12 @@
           let pool = J.pool.map(role).filter(Boolean); if (pool.length < n) pool = W.BOOTKEH_ROLES.filter(r => ["townsfolk", "outsider", "minion", "demon"].includes(r.type));
           if (forced && forced.type === "demon") pool = pool.filter(r => r.type !== "demon");
           const need = { townsfolk: dist.townsfolk, outsider: dist.outsiders, minion: dist.minions, demon: dist.demons }, picked = [];
-          if (forced && need[forced.type] > 0) { picked.push(forced); need[forced.type]--; }
+          const goodForced = forced && ["townsfolk", "outsider"].includes(forced.type);   // a good role is always dealt, even where the count has none of its type (an Outsider at 5 players)
+          if (forced && (goodForced || need[forced.type] > 0)) { picked.push(forced); if (need[forced.type] > 0) need[forced.type]--; }
           const take = (t, k) => picked.push(...sh(pool.filter(r => r.type === t && !picked.includes(r))).slice(0, Math.max(0, k)));
           take("minion", need.minion); take("demon", need.demon);
           const evil = picked.filter(r => r.type === "minion" || r.type === "demon");
-          const slots = need.townsfolk + need.outsider + (forced && ["townsfolk", "outsider"].includes(forced.type) ? 1 : 0);
+          const slots = dist.townsfolk + dist.outsiders;   // every good seat, the forced one included
           const jinx = evil.some(r => ["baron", "godfather", "lleech", "pit_hag", "spy", "widow"].includes(r.id));
           if (jinx) pool = pool.filter(r => r.id !== "heretic");
           const outPool = pool.filter(r => r.type === "outsider" && !picked.includes(r));

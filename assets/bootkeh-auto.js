@@ -445,7 +445,7 @@
       if (cr) { CU().autoNight(p, cr, t, { T, first, bad, players: P(), live: q => live(E.g, q), poison: (s, f, u) => addSt(E, s, f, u), protect: s => E.protD.push(s), die: (s, src, why) => die(E, s, src, why), say }); continue; }   // a custom role: its blocks, by the same rules
       if (bad && ["sailor", "innkeeper", "courtier", "exorcist", "poisoner", "monk", "pit_hag", "witch", "butler", "imp", "pukka", "zombuul", "shabaloth", "po", "fang_gu", "vigormortis", "no_dashii", "vortox", "lleech", "al_hadikhia", "godfather", "assassin", "gossip", "professor", "tinker"].includes(id)) {
         if (t.length || rr.length) say(`${N(p)} (${rname(p.role)}) שיכור/מורעל — היכולת לא עבדה.`, `${N(p)} (${rname(p.role)}) is drunk/poisoned — no effect.`);
-        if (id === "po" && !t.length) E.g.po[p.seat] = true;
+        if (id === "po") E.g.po[p.seat] = !t.length;   // a drunk Po who chose players still used its three
         continue;
       }
       // the Goon: the first player to choose them tonight is drunk until dusk, and the Goon turns to that player's alignment
@@ -454,6 +454,7 @@
         E.goonHit = goon.seat; addSt(E, p.seat, T, T + 1, goon.seat);
         if (goon.alignment !== p.alignment) { E.effects.push({ kind: "align", seat: goon.seat, align: p.alignment }); msg(goon.seat, p.alignment === "evil" ? "🎭 מישהו בחר בך הלילה — עכשיו אתה בצד הרע." : "🎭 מישהו בחר בך הלילה — עכשיו אתה בצד הטוב.", p.alignment === "evil" ? "🎭 Someone chose you tonight — you are now evil." : "🎭 Someone chose you tonight — you are now good."); }
         say(`${N(p)} (${rname(p.role)}) בחר בבריון ${N(goon)} ראשון — שיכור עד הערב, והבריון עובר לצד ${p.alignment === "evil" ? "הרע" : "הטוב"}.`, `${N(p)} (${rname(p.role)}) chose the Goon ${N(goon)} first — drunk until dusk, and the Goon turns ${p.alignment}.`);
+        if (id === "po") E.g.po[p.seat] = false;   // the Po chose players (the Goon among them): next time, one again
         continue;
       }
       switch (id) {

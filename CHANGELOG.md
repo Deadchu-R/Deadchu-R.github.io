@@ -6,6 +6,10 @@ The Action's `Rebuild site [skip ci]` commits are left out.
 
 Format for new entries: `- **Area:** what changed, for the visitor/owner (hash)`. Areas: Site, Editor, AI, Résumé, Styles, TV, Build, Docs.
 
+## 2026-12-15
+- **Bootkeh:** the computer storyteller: a drunk Po (or one who chose the Goon) who chose three players goes back to choosing one; evil bots with no good player left alive no longer stall the game (they vote out a teammate instead of looping night after night).
+- **Bootkeh:** the 100-game check deals the role it makes sure of even when the player count has none of its type (an Outsider at 5 or 13 players), and no longer deals an extra player.
+- **Bootkeh:** the Mathematician's first-night card says a number comes at the end of the night (with a note for the storyteller), instead of "no info"; a Washerwoman with no other Townsfolk in play is told so.
 ## 2026-12-11
 - **Bootkeh:** after moving players between seats, the live game panel refreshes at once and offers to start the game again with the new seats.
 - **Bootkeh:** 🔀 move players between seats on the seating circle (tap a player, then the seat they move to), to match where people already sit. Everyone keeps their role; seat numbers, the red herring and the first-night info follow the new order.

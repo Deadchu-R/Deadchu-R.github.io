@@ -144,7 +144,7 @@
       case "empath": { const n = empathN(p); out.truth = say(lang, `מספר השכנים הרעים שלך: ${n}.`, `Evil neighbours: ${n}.`); out.lies = [0, 1, 2].filter(x => x !== n).map(x => say(lang, `מספר השכנים הרעים שלך: ${x}.`, `Evil neighbours: ${x}.`)); break; }
       case "chef": { let k = 0; for (let i = 0; i < players.length; i++) if (evil(players[i]) && evil(players[(i + 1) % players.length])) k++;
         out.truth = say(lang, `זוגות רעים שיושבים זה ליד זה: ${k}.`, `Pairs of evil players sitting together: ${k}.`); out.lies = [0, 1, 2].filter(x => x !== k).map(x => say(lang, `זוגות רעים שיושבים זה ליד זה: ${x}.`, `Pairs of evil players sitting together: ${x}.`)); break; }
-      case "washerwoman": { const t = pick(tf.filter(x => x !== p)); out.truth = t ? one(t, t.role) : ""; const fr = pick(pool.filter(x => x.type === "townsfolk")); if (fr) out.lies = [fakeOne(fr)]; break; }
+      case "washerwoman": { const t = pick(tf.filter(x => x !== p)); out.truth = t ? one(t, t.role) : say(lang, "אין במשחק אף תושב מלבדך.", "No other Townsfolk are in play."); const fr = pick(pool.filter(x => x.type === "townsfolk")); if (fr) out.lies = [fakeOne(fr)]; break; }
       case "librarian": { const t = pick(os); out.truth = t ? one(t, t.role) : say(lang, "אין אף אאוטסיידר במשחק.", "Zero Outsiders are in play.");
         out.lies = [say(lang, "אין אף אאוטסיידר במשחק.", "Zero Outsiders are in play."), ...pool.filter(x => x.type === "outsider").slice(0, 3).map(fakeOne)].filter(x => x !== out.truth); break; }
       case "investigator": { const t = pick(minions); out.truth = t ? one(t, t.role) : say(lang, "אין משרתים במשחק.", "No Minions are in play."); const fr = pick(pool.filter(x => x.type === "minion")); if (fr) out.lies = [fakeOne(fr)]; break; }
@@ -166,6 +166,8 @@
       case "spy": case "widow": out.truth = grimoire(players, lang); break;
       case "balloonist": { const t = pick(players.filter(x => x !== p)); out.truth = t ? say(lang, `${t.name} הוא ${typeName(t.role.type, lang)}.`, `${t.name} is a ${typeName(t.role.type, lang)}.`) : ""; break; }
       case "yes_dashii": { const y = yesDashii(players, p, [], lang); out.truth = y.hit ? y.yes : y.no; out.lies = [y.hit ? y.no : y.yes]; break; }
+      case "mathematician": out.truth = say(lang, "בסוף הלילה תקבל מספר: כמה שחקנים שהיכולת שלהם עבדה הלילה לא כרגיל בגלל יכולת של מישהו אחר.", "At the end of the night you learn a number: how many players' abilities worked abnormally tonight because of another character's ability.");
+        out.note = say(lang, "המתמטיקאי מקבל מספר גם בלילה הראשון: בסוף הלילה ספור כמה שחקנים שהתעוררו הלילה היו מורעלים או שיכורים בגלל דמות אחרת (או תושבים כשהוורטוקס במשחק).", "The Mathematician gets a number on the first night too: at the end of the night count the players who woke tonight while poisoned or drunk because of another character (or Townsfolk while the Vortox is in play)."); break;
       case "damsel": case "recluse": case "heretic": case "klutz": out.truth = ""; break;
       default: out.truth = "";
     }
