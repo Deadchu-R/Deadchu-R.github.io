@@ -315,7 +315,8 @@
 
     if (r.id === "fortune_teller" && T.length === 2) {
       const hit = T.some(t => { const q = P(t); return q && (q.role.type === "demon" || q.seat === rules.redHerring); });
-      const yes = say(lang, "כן — אחד מהשניים שבחרת הוא שד.", "Yes — one of the two you chose is a Demon."), no = say(lang, "לא — אף אחד מהשניים אינו שד.", "No — neither is a Demon.");
+      const who = T.map(t => N(P(t))).join(say(lang, " ו־", " and "));   // the two names go into the message, so the player's journal shows them
+      const yes = say(lang, `כן — אחד מהשניים שבחרת (${who}) הוא שד.`, `Yes — one of the two you chose (${who}) is a Demon.`), no = say(lang, `לא — אף אחד מהשניים שבחרת (${who}) אינו שד.`, `No — neither of the two you chose (${who}) is a Demon.`);
       D(say(lang, "מגדת העתידות", "Fortune Teller"), say(lang, `בחרה ב־${T.map(t => N(P(t))).join(" ו־")}. ${hit ? "אחד מהם שד (או הפתיון)." : "אף אחד מהם לא שד."}`, `Chose ${T.map(t => N(P(t))).join(" and ")}. ${hit ? "One is a Demon (or the red herring)." : "Neither is a Demon."}`),
         [{ label: say(lang, "כן", "Yes"), truth: drunk ? !hit : hit, msgs: [msg(p.seat, yes)] }, { label: say(lang, "לא", "No"), truth: drunk ? hit : !hit, msgs: [msg(p.seat, no)] }]);
     }

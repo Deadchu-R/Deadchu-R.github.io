@@ -650,6 +650,7 @@
     await changeRole({ kind: "role", seat: x.seat, role: ry, keepAlign: true });
     await changeRole({ kind: "role", seat: y.seat, role: rx, keepAlign: true });
     await C().pushInfos(X().ST.gid, [x, y].filter(q => X().key(q.seat)).map(q => ({ key: X().key(q.seat), label: label(), text: tr(`✂️ התפקיד שלך הוחלף: עכשיו את/ה ${rname(q.role)}.`, `✂️ Your character was swapped: you are now the ${rname(q.role)}.`) })));
+    if (X().key(bb.seat)) await C().pushInfos(X().ST.gid, [{ key: X().key(bb.seat), label: label(), text: tr(`✂️ בחרת להחליף בין ${N(x)} ל־${N(y)}.`, `✂️ You chose to swap ${N(x)} and ${N(y)}.`) }]);   // the Demon's journal names the swap too
     note(tr(`השד החליף בין ${N(x)} ל־${N(y)} (בגלל הספר).`, `The Demon swapped ${N(x)} and ${N(y)} (because of the Barber).`));
     return true;
   }
@@ -685,7 +686,8 @@
     if (id === "yes_dashii") { const T = TN(n.day), hit = neigh(p).filter(q => reg(q, memo).type === "townsfolk").some(q => sick(g, q, T)), v = bad ? !hit : hit;   // only the 2 living seats right beside it, and only if they register as Townsfolk
       return v ? tr("כן — אחד משכניך הצמודים תושב עיירה מורעל או שיכור.", "Yes — one of your adjacent Townsfolk neighbours is poisoned or drunk.") : tr("לא — אין לידך תושב עיירה מורעל או שיכור.", "No — no adjacent Townsfolk neighbour is poisoned or drunk."); }
     if (id === "fortune_teller" && tg.length === 2) { const rh = (B()._state.rules || {}).redHerring, hit = tg.some(q => reg(q, memo).demon || q.seat === rh), v = bad ? !hit : hit;
-      return v ? tr("כן — אחד מהשניים שבחרת הוא שד.", "Yes — one of the two you chose is a Demon.") : tr("לא — אף אחד מהשניים אינו שד.", "No — neither is a Demon."); }
+      const who = tr(tg.map(N).join(" ו־"), tg.map(N).join(" and "));   // the two names, so the journal shows whom she checked
+      return v ? tr(`כן — אחד מהשניים שבחרת (${who}) הוא שד.`, `Yes — one of the two you chose (${who}) is a Demon.`) : tr(`לא — אף אחד מהשניים שבחרת (${who}) אינו שד.`, `No — neither of the two you chose (${who}) is a Demon.`); }
     if (id === "ravenkeeper" && tg[0] && n.raven && n.raven.seat === p.seat) { const q = tg[0], r = bad ? (rnd(pool().filter(x => x.id !== q.role.id)) || q.role) : reg(q, memo).role; return tr(`${N(q)} הוא ${nm(r)}.`, `${N(q)} is the ${nm(r)}.`); }
     if (id === "undertaker" && !first) { const ex = X().rulesCtx().executedToday; if (!ex) return tr("היום אף אחד לא הוצא להורג.", "Nobody was executed today.");
       const r = bad ? (rnd(pool().filter(x => x.id !== ex.role.id)) || ex.role) : reg(ex, memo).role; return tr(`היום הוצא להורג: ${nm(r)}.`, `Executed today: the ${nm(r)}.`); }
@@ -694,7 +696,7 @@
       const two = bad || !d ? ps.filter(q => q !== p && !(q.role.type === "demon")).sort(() => Math.random() - 0.5).slice(0, 2).map(N) : pairWith(p, d);
       return tr(`השד הרג אותך. אחד מהשניים האלה הוא השד: ${two.join(" או ")}.`, `The Demon killed you. One of these two is the Demon: ${two.join(" or ")}.`);
     }
-    if (id === "chambermaid" && tg.length === 2) { const k = tg.filter(q => wokeTonight(q, n, first)).length, v = bad ? lie(k, [0, 1, 2]) : k; return tr(`מתוך השניים שבחרת, ${v} התעוררו הלילה בגלל היכולת שלהם.`, `Of the two you chose, ${v} woke tonight because of their ability.`); }
+    if (id === "chambermaid" && tg.length === 2) { const k = tg.filter(q => wokeTonight(q, n, first)).length, v = bad ? lie(k, [0, 1, 2]) : k; return tr(`מתוך השניים שבחרת (${tg.map(N).join(" ו־")}), ${v} התעוררו הלילה בגלל היכולת שלהם.`, `Of the two you chose (${tg.map(N).join(" and ")}), ${v} woke tonight because of their ability.`); }
     // the Dreamer: the chosen player's character (as it registers) and one from the other side, in random order; drunk/poisoned: two wrong ones
     if (id === "dreamer" && tg[0]) { const q = tg[0], rr = reg(q, memo).role, goodT = x => ["townsfolk", "outsider"].includes(x.type), pk = f => rnd(pool().filter(x => f(x) && x.id !== rr.id));
       const two = (bad ? [pk(goodT), pk(x => !goodT(x))] : [rr, pk(x => goodT(x) !== goodT(rr))]).filter(Boolean).sort(() => Math.random() - 0.5).map(nm);
@@ -706,7 +708,8 @@
       return v ? tr("כן — משרת האשים מישהו היום.", "Yes — a Minion nominated today.") : tr("לא — אף משרת לא האשים היום.", "No — no Minion nominated today."); }
     if (id === "juggler" && g.jug && g.jug.seat === p.seat && g.jug.day === n.day - 1 && !g.jug.told) { g.jug.told = 1;
       const k = g.jug.pairs.filter(([s, r]) => { const q = bySeat(s); return q && reg(q, memo).role.id === r; }).length, v = bad ? lie(k, [0, 1, 2, 3, 4, 5].slice(0, g.jug.pairs.length + 1)) : k;
-      return tr(`מתוך הניחושים שלך היום, ${v} נכונים.`, `Of your guesses today, ${v} were correct.`); }
+      const gs = g.jug.pairs.map(([s, r]) => `${N(bySeat(s))} (${nm(B().getRole(r))})`).join(", ");   // the guesses themselves, for the journal
+      return tr(`מתוך הניחושים שלך היום (${gs}), ${v} נכונים.`, `Of your guesses today (${gs}), ${v} were correct.`); }
     if (!first || !(odd || bad) || p.isDrunk) return null;
     // night 1 with a Spy / Recluse in play, or a poisoned player: worked out again now
     if (id === "chef") { let k = 0; for (let i = 0; i < ps.length; i++) if (reg(ps[i], memo).evil && reg(ps[(i + 1) % ps.length], memo).evil) k++; const v = bad ? lie(k, [0, 1, 2]) : k; return tr(`זוגות רעים שיושבים זה ליד זה: ${v}.`, `Pairs of evil players sitting together: ${v}.`); }
@@ -735,6 +738,15 @@
     return P().filter(q => q !== math && live(g, q) && !q.isDrunk && !fakeAbility(q) && wokeTonight(q, n, first)
       && (sick(g, q, T) || (vortox && R().shown(q).type === "townsfolk"))).length;
   }
+  // "A ו־B" / "A, B ו־C": a list of names read as one phrase
+  const andList = a => a.length < 3 ? a.join(tr(" ו־", " and ")) : a.slice(0, -1).join(", ") + tr(" ו־", " and ") + a[a.length - 1];
+  // whom / what a player chose ({what: one phrase, all: every name}), or null when they skipped
+  function picks(c) {
+    const ps = (c.targets || []).map(bySeat).filter(Boolean).map(N), rs = (c.roles || []).map(id => B().getRole(id)).filter(Boolean).map(nm);
+    if (!ps.length && !rs.length) return null;
+    const what = ps.length && ps.length === rs.length ? ps.map((x, i) => `${x} (${rs[i]})`).join(", ") : andList(ps.concat(rs));
+    return { what, all: ps.concat(rs) };
+  }
   // write every player's info for tonight and send it to their phones
   async function sendInfo(n, first) {
     const ps = P(), dead = new Set(n.deaths), fake = new Set((n.E && n.E.fake) || []), before = ps.map(p => p.isAlive), poisonBefore = (X().ST.poisonExtra || []).slice();
@@ -753,10 +765,13 @@
         if (text == null) text = before[i] === false ? "" : LV().autoText(p) || "";   // the Vigormortis' Minions / a "dead" Zombuul: no "you are dead" message
         const chose = n.ids[p.seat] ? actOf(p.seat, n.ids[p.seat]) : raven ? actOf(p.seat, n.raven.id) : true;
         const forced = (n.forced || {})[p.seat];   // the computer picked for them: say whom, not only "no info"
-        if (first && (n.early || {})[p.seat] && text === p.firstNightInfo) { if (chose || !(forced && forced.length)) return; text = ""; }   // got it at the start of the night (still told whom the computer picked)
+        const pk = chose && chose !== true ? picks(chose) : null;   // whom / what they chose tonight, for their journal
+        if (first && (n.early || {})[p.seat] && text === p.firstNightInfo) { if (!(chose ? pk : forced && forced.length)) return; text = ""; }   // got it at the start of the night (still told whom they or the computer picked)
         if (first && n.told[p.seat] && text === p.firstNightInfo && !(n.early || {})[p.seat]) return;   // told something tonight (a Snake Charmer who became the Demon): no generic first-night line on top of it
         // night 1: a good player poisoned or made drunk tonight (the Philosopher) gets one of the prepared false versions (the Drunk already got its own)
         if (first && text && text === p.firstNightInfo && !fakeAbility(p) && isBad(p) && ["townsfolk", "outsider"].includes(R().shown(p).type) && (p.fnAlt || []).length) text = p.fnAlt[Math.floor(Math.random() * p.fnAlt.length)];
+        if (pk && /^(אין לך מידע בלילה הראשון|No info on the first night)/.test(text)) text = "";   // the night-1 "no info, listen by day" filler: their pick says more
+        if (pk) text = !text ? tr(`הלילה בחרת: ${pk.what}.`, `Tonight you chose: ${pk.what}.`) : pk.all.every(x => text.includes(x)) ? text : tr(`בחרת: ${pk.what}. `, `You chose: ${pk.what}. `) + text;   // every chooser's journal names the pick
         if (!text && !chose && !n.told[p.seat]) text = forced && forced.length ? tr(`לא בחרת בזמן, אז המחשב בחר בשבילך באקראי: ${forced.map(s => N(bySeat(s))).join(", ")}.`, `You didn't choose in time, so the computer picked at random for you: ${forced.map(s => N(bySeat(s))).join(", ")}.`) : tr("לא בחרת בזמן, אז הלילה אין לך מידע.", "You didn't choose in time, so you get no info tonight.");
         else if (text && !chose && forced && forced.length && !n.told[p.seat]) text += "\n" + tr(`לא בחרת בזמן, אז המחשב בחר בשבילך באקראי: ${forced.map(s => N(bySeat(s))).join(", ")}.`, `You didn't choose in time, so the computer picked at random for you: ${forced.map(s => N(bySeat(s))).join(", ")}.`);
         if (text) items.push({ seat: p.seat, key: X().key(p.seat), text, label: label() });

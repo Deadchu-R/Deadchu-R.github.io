@@ -606,7 +606,26 @@
   //  night 1 = the dealt info (already false for the Drunk); later nights = the true answer from BKRules.laterNight, or a
   //  false one for a drunk / poisoned player; choices made on the phones tonight (Fortune Teller, Seamstress, Ravenkeeper…)
   //  are answered from what they picked.
+  // tonight's answer for a player, opened with whom / what they chose — or only that, when their ability gives no info
   function autoText(p) {
+    const text = autoInfo(p), run = ST.run || { woke: {} }, doc = ST.players[p.seat] || {}, act = doc.act && run.woke[p.seat] && doc.act.wake === run.woke[p.seat] ? doc.act : null;
+    const what = picksText(act); if (!what) return text;
+    if (!text || /^(אין לך מידע בלילה הראשון|No info on the first night)/.test(text)) return tr(`הלילה בחרת: ${what}.`, `Tonight you chose: ${what}.`);
+    return [].concat(...picksIn(act)).every(x => text.includes(x)) ? text : tr(`בחרת: ${what}. `, `You chose: ${what}. `) + text;   // already named in the answer: no repeat
+  }
+  // the names of the players and of the characters someone chose: [players, characters]
+  function picksIn(act) {
+    const ps = ((act && act.targets) || []).map(s => players().find(q => q.seat === s)).filter(Boolean).map(q => String(q.name).split(" / ")[0]);
+    const rs = ((act && act.roles) || []).map(id => B().getRole(id)).filter(Boolean).map(r => he() ? r.name_he : r.name_en);
+    return [ps, rs];
+  }
+  // "Blam and Jonch" / "Blam (the Empath)": whom / what was chosen, as one phrase
+  function picksText(act) {
+    const [ps, rs] = picksIn(act);
+    return ps.length && ps.length === rs.length ? ps.map((x, i) => `${x} (${rs[i]})`).join(", ") : ((a) => a.length < 3 ? a.join(tr(" ו־", " and ")) : a.slice(0, -1).join(", ") + tr(" ו־", " and ") + a[a.length - 1])(ps.concat(rs));
+  }
+  // the answer by the rules alone (autoText adds the picks)
+  function autoInfo(p) {
     const st = ST.game || {}, R = window.BKRules, first = (st.day || 1) === 1;
     if (p.isAlive === false && !(ST.deaths && ST.deaths[p.seat] && p.role.id === "ravenkeeper")) return nightDefault(p);
     if (!R) return first ? p.firstNightInfo || "" : "";
@@ -1222,10 +1241,30 @@
         <div class="bkp-circle-mid">${T("עם כיוון השעון ←", "clockwise →")}<br><small>${T(`${seats.filter(x => x.alive).length} חיים`, `${seats.filter(x => x.alive).length} alive`)}</small></div></div>
       ${nb.length ? `<p class="bkp-hint">${T("השכנים שלך", "Your neighbours")}: <b>${nb.map(n => esc(String((seats.find(x => x.seat === n) || {}).name || "").split(" / ")[0])).join(T(" ו־", " and "))}</b></p>` : ""}</section>`;
   }
-  // everything this player was told, newest first (kept for the whole game)
+  // lines the player wrote in their own journal (only on this phone): [{ at, label, text }]
+  const jKey = () => "bk_journal_" + PL.gid + "_" + PL.key;
+  // reads the player's own journal lines
+  function myJournal() { try { const a = JSON.parse(localStorage.getItem(jKey()) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  // saves the player's own journal lines
+  function saveJournal(a) { try { localStorage.setItem(jKey(), JSON.stringify(a.slice(-200))); } catch (e) {} }
+  /** Adds what the player typed to their journal, in their own handwriting (only on this phone). */
+  function addJournal() {
+    const el = document.getElementById("bkpJAdd"), text = String((el && el.value) || PL.jDraft || "").trim().slice(0, 600); if (!text) return;
+    const a = myJournal(); a.push({ at: Date.now(), label: PL.game ? phaseName(PL.game, isHeG()) : "", text }); saveJournal(a);
+    PL.jDraft = ""; if (el) el.value = ""; PL.logOpen = true; renderPlayer();
+  }
+  /** Removes one line the player wrote (by its time). */
+  function delJournal(at) { saveJournal(myJournal().filter(x => x.at !== at)); renderPlayer(); }
+  // everything this player was told, and what they wrote themselves, newest first (kept for the whole game)
   function historyHTML(d, T) {
-    const log = (d.log || []).slice().reverse(); if (!log.length) return "";
-    return `<details class="bkp-card bkp-log"><summary>📜 ${T("כל המידע שקיבלת", "Everything you were told")} (${log.length})</summary>${log.map(x => `<div><small>${esc(x.label)}${x.at ? " · " + new Date(x.at).toLocaleTimeString(isHeG() ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}</small><p>${esc(x.text)}</p></div>`).join("")}</details>`;
+    const mine = myJournal().map(x => Object.assign({ mine: true }, x)), told = d.log || [];
+    const log = told.map((x, i) => Object.assign({ i }, x)).concat(mine).sort((a, b) => (b.at || 0) - (a.at || 0) || (b.i || 0) - (a.i || 0));
+    const time = at => at ? " · " + new Date(at).toLocaleTimeString(isHeG() ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
+    const add = `<div class="bkp-jadd"><textarea id="bkpJAdd" rows="2" maxlength="600" placeholder="${T("כתוב ליומן: מידע ששמעת ממישהו, תפקיד שמישהו טען…", "Write in your journal: info someone told you, a role someone claimed…")}" oninput="window.BKLive.jDraft(this.value)">${esc(PL.jDraft || "")}</textarea>
+      <button type="button" class="bk-btn" onclick="window.BKLive.addJournal()">➕ ${T("הוסף ליומן", "Add to journal")}</button><small>${T("רק אתה רואה את מה שכתבת, ורק בטלפון הזה.", "Only you see what you write, and only on this phone.")}</small></div>`;
+    return `<details class="bkp-card bkp-log"${PL.logOpen ? " open" : ""} ontoggle="window.BKLive.logToggle(this.open)"><summary>📜 ${T("היומן שלך", "Your journal")} (${log.length})</summary>${add}${log.map(x => x.mine
+      ? `<div class="bkp-mine"><small>✍️ ${T("כתבת", "You wrote")}${x.label ? " · " + esc(x.label) : ""}${time(x.at)}<button type="button" class="bkp-jdel" title="${T("מחק", "Delete")}" onclick="window.BKLive.delJournal(${Number(x.at) || 0})">✕</button></small><p>${esc(x.text)}</p></div>`
+      : `<div><small>${esc(x.label)}${time(x.at)}</small><p>${esc(x.text)}</p></div>`).join("")}</details>`;
   }
   function townHTML(d, s, T) {
     if (!s || !s.seats) return "";
@@ -1508,7 +1547,7 @@
 
   window.BKLive = { playerKey: () => PL.gid && PL.key ? { gid: PL.gid, key: PL.key } : null, redrawPlayer: () => renderPlayer(), keepScroll, devMode, decide: decideOpt, toggleRcpt, sendCustom, pickRole, endDay, declareWin, dismissWin: () => { ST.win = null; render(); }, runWake, runSend, runGo, pickSeat, sendPick, gotIt, useChip, sendInfo, editInfo: (seat, v) => { ST.edit[seat] = v; }, ieToggle: o => { ST.ieOpen = o; },
     groupSend, openLobby, startFlow, toggleDeath, announceDawn, openRoles, closeRoles, attach, render, syncSeats, setPhase, announce, openNom, toggleHand, closeNom, sendNight, draft: (seat, v) => { ST.draft[seat] = v; },
-    toggleManual: () => { ST.manual = !ST.manual; render(); }, openDevAll, devAllUrl, startVote, addTime, setTime, autoNight, autoText, broadcastNight, checkBcast, endNightAuto, announcePreset, playerNom, playerDay, pickDay, setNote, openNote, autoToggle: o => { ST.autoOpen = o; }, openPlayer, enableAlerts, playerVote, playerDefend, toggleReveal,
+    toggleManual: () => { ST.manual = !ST.manual; render(); }, openDevAll, devAllUrl, startVote, addTime, setTime, autoNight, autoText, broadcastNight, checkBcast, endNightAuto, announcePreset, playerNom, playerDay, pickDay, setNote, openNote, addJournal, delJournal, logToggle: o => { PL.logOpen = o; }, jDraft: v => { PL.jDraft = v; }, autoToggle: o => { ST.autoOpen = o; }, openPlayer, enableAlerts, playerVote, playerDefend, toggleReveal,
     // for the computer storyteller (assets/bootkeh-auto.js)
     _auto: { ST, tally, needed, winState, actsTonight, poisonedTonight, applyEffect, key, notice, phaseName, runState, rulesCtx, times, mirrorLocal } };
 })();
